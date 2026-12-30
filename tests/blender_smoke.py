@@ -169,9 +169,20 @@ def main():
     assert before==(len(bpy.data.objects),len(bpy.data.collections),len(bpy.data.actions))
     assert opt.last_take==earlier
     opt.car = owner
+    base = bpy.data.materials.new('Base')
+    paint = bpy.data.materials.new('Per-object paint')
+    owner.data.materials.clear()
+    owner.data.materials.append(base)
+    owner.material_slots[0].link = 'OBJECT'
+    owner.material_slots[0].material = paint
+    owner.color = (.13,.37,.87,.82)
+    owner.data.uv_layers.new(name='Secondary UV')
     copied = check_take(scene)
     shot = next(obj for obj in copied.objects if obj['hilo_role']=='snapshot')
     assert shot.data!=owner.data and shot.parent==copied['hilo_root']
+    assert shot.material_slots[0].material==paint and owner.data.materials[0]==base
+    assert shot.color[:]==owner.color[:] and 'Secondary UV' in shot.data.uv_layers
+    assert owner.material_slots[0].link=='OBJECT' and owner.material_slots[0].material==paint
     assert owner.matrix_world==original and owner.animation_data is None
     assert bpy.context.active_object==strip and strip.data==mesh
 

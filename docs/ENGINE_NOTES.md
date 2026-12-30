@@ -17,6 +17,8 @@ For a close-up pass over a serrated curb, the next engineering priority is a fin
 
 ## Time, orientation and wheel contact
 
+The equations below describe the kinematic baseline. With **Tire response** enabled, the [inverse tire solver](TIRES.md) modifies sideslip, steering, axle loads, yaw and the wheel rolling rate. It checks feasibility before a take is accepted.
+
 The add-on uses metres, seconds and radians. Forward is local +X, left is +Y and up is +Z. Positive steering turns left. Positive body roll raises the left side in a left turn. Positive pitch lowers the nose. Wheels are always ordered **front left, front right, rear left, rear right**.
 
 1. **Time.** For a segment of length `ds` with endpoint speeds `v0` and `v1`, the interval is `2 ds / (v0 + v1)`. The sampler uses the corresponding constant acceleration inside the interval. This keeps a standing start and a complete stop well defined. Two adjacent zero speeds require a separate hold.

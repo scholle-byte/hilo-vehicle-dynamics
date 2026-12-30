@@ -8,7 +8,7 @@ import numpy as np
 
 from .model import Plan, Road, Settings, Vehicle
 from .road import frame
-from .dynamics import bicycle, _geometry
+from .dynamics import bicycle, _geometry, _Spline, _Trajectory
 
 G = 9.80665
 
@@ -74,18 +74,34 @@ def _smooth_speed(x, ds, loop, cap):
     # A tangent is useful on long braking ramps. Dampen it near a local
     # minimum to avoid crossing zero; allow takeoff from rest on open ends.
     bound = np.sqrt(1.7 * k * x)
+    if cap > 6:
+        # Keep a steep incoming braking slope from pulling the entire
+        # outgoing profile below a hard local speed bottleneck.
+        local = np.lib.stride_tricks.sliding_window_view(
+            np.pad(x, width, mode='edge'), 2*width+1).min(axis=1)
+        bound = np.minimum(bound, np.sqrt(2*k*(x-local)))
     if not loop:
         g = np.where((g > 0) & (s < g/k), g, np.minimum(g, bound))
         g = np.where((g < 0) & (s[-1]-s < -g/k), g, np.maximum(g, -bound))
     else:
         g = np.clip(g, -bound, bound)
-    y = x.copy()
-    for j in range(1, width+1):
-        d = s[j:] - s[:-j]
-        q = .5 * k * d*d
-        y[j:] = np.minimum(y[j:], x[:-j] + g[:-j]*d + q)
-        y[:-j] = np.minimum(y[:-j], x[j:] - g[j:]*d + q)
+    # All parabolas share curvature k. Subtract the common quadratic,
+    # take the lower hull of the tangent lines, then restore the quadratic.
+    # This avoids a Python loop over every station in the look-ahead window.
     bias = .5*k*s*s
+    m = g - k*s
+    intercept = x - g*s + bias
+    nodes = np.lexsort((intercept, -m))
+    nodes = nodes[np.r_[True, np.diff(m[nodes]) < -1e-12]]
+    while True:
+        transition = np.diff(intercept[nodes]) / -np.diff(m[nodes])
+        bad = np.diff(transition) <= 0.
+        if not bad.any():
+            break
+        nodes = nodes[np.r_[True, ~bad, True]]
+    source = nodes[np.searchsorted(transition, s)]
+    d = s - s[source]
+    y = np.minimum(x, x[source] + g[source]*d + .5*k*d*d)
     h = y + bias
     nodes = np.arange(len(s))
     while len(nodes) > 2:
@@ -163,7 +179,8 @@ def _speed(geometry, beta, v, config, loop):
     if np.max(abs(half * ky)) >= 1:
         raise ValueError("Curve is too tight for this wheelbase.")
     kr = np.tan(beta) / half
-    steer = np.arctan2(v.wheelbase * kr, 1 - .5 * v.track * abs(kr))
+    front_track = v.axles[0][0] if v.axles is not None else v.track
+    steer = np.arctan2(v.wheelbase * kr, 1 - .5 * front_track * abs(kr))
     if np.max(abs(steer)) > v.steer_limit:
         raise ValueError("Path exceeds the inside front wheel steering limit.")
     steer_delta = abs(np.roll(steer, -1) - steer)
@@ -207,7 +224,7 @@ def _speed(geometry, beta, v, config, loop):
             if cap is not None:
                 sq[i] = min(sq[i], (cap / 3.6)**2)
 
-    def sweep(x, friction=True):
+    def sweep(x, friction=True, bounds=None):
         drive = np.minimum(v.accel, power / np.sqrt(np.maximum(x, 1.)))
         if friction:
             reserve = np.sqrt(np.maximum(0., (mu * (gz + x*kz))**2 - (gy + x*ky)**2))
@@ -219,16 +236,31 @@ def _speed(geometry, beta, v, config, loop):
         if street:
             a = np.minimum(a, 2.5 * config.pace)
             b = np.minimum(b, 3.6 * config.pace)
-        return _envelope(x, 2 * ds * np.minimum(a, np.roll(a, -1)),
+        return _envelope(x if bounds is None else bounds, 2 * ds * np.minimum(a, np.roll(a, -1)),
                          2 * ds * np.minimum(b, np.roll(b, -1)), loop)
 
+    caps = sq
     sq = sweep(sq, False)
-    for it in range(10):
+    if not street:
+        # A speed cap is only an upper bound. Recompute the power and grip
+        # left over at the speeds the car can reach before the corner. Blend
+        # the updates so the next acceleration run can recover unused grip.
+        for _ in range(6):
+            sq = .4*sq + .6*sweep(sq, bounds=caps)
+    for it in range(11):
         y = sweep(sq)
-        if it < (9 if street else 4):
+        soften = it < (9 if street else 4)
+        if not street and 4 <= it < 6:
+            gradient = (np.roll(y, -1) - y) / np.maximum(ds, 1.e-9)
+            turns = abs(gradient - np.roll(gradient,1))
+            if not loop:
+                turns[[0,-1]] = 0.
+            jerk = turns * np.sqrt(y) / (ds + np.roll(ds,1))
+            soften = jerk.max() > 30.
+        if soften:
             # Round brake/drive transitions for CGI, then project back into
             # the feasible set to preserve all speed, force and endpoint caps.
-            y = _smooth_speed(y, ds, loop, 3. if street else 29.)
+            y = _smooth_speed(y, ds, loop, 3. if street else 26.)
         elif np.max(abs(sq - y)) < 1e-7:
             sq = y
             break
@@ -295,7 +327,81 @@ def _footprint(road, tangent, cross, vehicle, lo, hi):
     return evaluate
 
 
+def mark_location(road, mark_at):
+    """Continuous road station at a fraction of 3D centreline length.
+
+    On a circuit, 0 and 1 address the same place at opposite ends of a lap.
+    """
+    if not 0 <= mark_at <= 1:
+        raise ValueError("Camera mark position must be within 0–100% of the road.")
+    points = np.vstack((road.xyz, road.xyz[0])) if road.closed else road.xyz
+    length = np.r_[0., np.cumsum(_norm(np.diff(points, axis=0)))]
+    return float(np.interp(mark_at * length[-1], length, np.arange(len(length))))
+
+
+def mark_value(road, offset, mark_at):
+    """Signed bank-relative metres, using playback's continuous station spline."""
+    u = mark_location(road, mark_at)
+    value, _ = _Spline(offset[:, None], road.closed).evaluate(np.array([u]))
+    return float(value[0, 0])
+
+
+def mark_time(road, vehicle, plan, mark_at):
+    """Time when the midpoint between axles crosses the chosen road section."""
+    u = mark_location(road, mark_at)
+    if mark_at in (0., 1.):
+        return float(mark_at * plan.candidates[plan.label])
+    drive = _Trajectory(road, vehicle, plan)
+    i = min(int(u), len(drive.times)-2)
+    low, high = drive.times[i:i+2]
+    # Invert the same metric correction as playback, independent of render FPS.
+    for _ in range(35):
+        mid = .5 * (low + high)
+        if drive.state(np.array([mid]))['_u'][0] < u:
+            low = mid
+        else:
+            high = mid
+    return float(.5 * (low + high))
+
+
+def _mark(road, config, ds, target):
+    """Project any line onto a lateral mark through a smooth spatial basis.
+
+    The spline ordinate is a linear functional. Evaluate it once on a local
+    identity matrix, including all 32 derivative iterations and neighbours.
+    A periodic extension keeps the join as smooth as the rest of the circuit.
+    """
+    u = mark_location(road, config.mark_at)
+    i = int(u)
+    n = len(ds)
+    left, right = i - 36, i + 38
+    if not road.closed:
+        left, right = max(0, left), min(n, right)
+    idx = np.arange(left, right) % n
+    weights = _Spline(np.eye(len(idx)), False).evaluate(np.array([u - left]))[0][0]
+    distance = np.r_[0., np.cumsum(ds[:-1])] - config.mark_at * ds.sum()
+    if road.closed:
+        # Chord on a circle has no cusp at the far end after squaring.
+        distance = np.sin(np.pi * distance / ds.sum()) * ds.sum() / np.pi
+
+    def value(x):
+        return float(weights @ x[idx])
+
+    def project(x, radius):
+        bump = np.exp(-.5 * (distance / radius)**2)
+        bump /= value(bump)
+        return x + (target - value(x)) * bump, target * bump
+
+    return value, project
+
+
 def _validate(road, v, config):
+    if config.mark_at is not None:
+        if config.mode != 'RACE':
+            raise ValueError("Camera marks require RACE mode.")
+        if not (0 <= config.mark_at <= 1 and np.isfinite(config.mark_offset)
+                and 0 <= config.mark_tolerance < np.inf):
+            raise ValueError("Use a camera mark at 0–100%, finite offset and nonnegative tolerance.")
     if config.mode not in ('LEFT', 'RIGHT', 'RACE', 'CENTER'):
         raise ValueError("Choose RACE, CENTER, RIGHT or LEFT.")
     if not .3 <= config.pace <= 1 or not 0 <= config.margin < np.inf:
@@ -325,6 +431,27 @@ def plan(road: Road, vehicle: Vehicle, settings: Settings) -> Plan:
     api.run applies Settings.grip to the selected base profile before entry.
     """
     _validate(road, vehicle, settings)
+    if settings.mark_at is None:
+        return _search(road, vehicle, settings, None)
+    # Aim for the requested value first. Only use the stated tolerance if no
+    # tested line can hit the exact offset while respecting the vehicle limits.
+    target = settings.mark_offset
+    near = np.sign(target) * max(0., abs(target) - settings.mark_tolerance)
+    for goal in dict.fromkeys((target, .5*target + .5*near, near)):
+        if goal > max(road.left) or -goal > max(road.right):
+            continue
+        try:
+            result = _search(road, vehicle, settings, goal)
+        except ValueError:
+            continue
+        actual = mark_value(road, result.offset, settings.mark_at)
+        if abs(actual - target) <= settings.mark_tolerance + 1e-8:
+            return result
+    raise ValueError("No feasible line through the camera mark. Move the mark inward "
+                     "or increase the tolerance and check the road and vehicle limits.")
+
+
+def _search(road, vehicle, settings, target):
     loop = road.closed
     t, l, _ = frame(road)
     ds, _, _, _, kappa, _ = _geometry(road.xyz, l, loop)
@@ -340,11 +467,18 @@ def plan(road: Road, vehicle: Vehicle, settings: Settings) -> Plan:
     winner = None
     issues = []
 
-    def attempt(label, offset, fit=False):
+    if target is not None:
+        mark, project = _mark(road, settings, ds, target)
+
+    def attempt(label, offset, fit=False, radius=23.):
         nonlocal winner
         try:
             if fit:
                 offset = offset + _polish(road.xyz + l*offset[:, None], l, round(7/step), loop)
+            anchor = 0.
+            if target is not None:
+                label = 'Mark · ' + label
+                offset, anchor = project(offset, radius)
             for _ in range(4):
                 xyz = road.xyz + l * offset[:, None]
                 geo = _geometry(xyz, l, loop)
@@ -358,9 +492,11 @@ def plan(road: Road, vehicle: Vehicle, settings: Settings) -> Plan:
                     raise ValueError("Body clearance falls below the requested margin.")
                 # Scale in one piece. Pointwise clipping creates steering kinks.
                 amplitude = max(abs(offset).max(), .01)
-                offset = offset * max(.2, 1 - 1.15*(deficit + .025) / amplitude)
+                offset = anchor + (offset - anchor) * max(.2, 1 - 1.15*(deficit + .025) / amplitude)
             else:
                 raise ValueError("Unable to keep the vehicle footprint in bounds.")
+            if target is not None and abs(mark(offset) - target) > 1e-8:
+                raise ValueError("Camera mark missed after checking the body envelope.")
             duration, speed, utilization = _speed(geo, beta, vehicle, settings, loop)
         except ValueError as exc:
             issues.append(str(exc))
@@ -372,14 +508,22 @@ def plan(road: Road, vehicle: Vehicle, settings: Settings) -> Plan:
     if settings.mode in ('LEFT', 'RIGHT'):
         middle = (lo + hi) / 2
         attempt(settings.mode.title() + ' lane', _blur(middle, round(7 / step), loop))
-    else:
+    elif target is None:
         attempt('Center', zero)
+    else:
+        attempt('Parallel', zero+target)
+        attempt('Approach', zero)
+        attempt('Wide approach', zero, radius=42.)
+        attempt('Short approach', zero, radius=13.)
 
     if settings.mode == 'RACE':
         limit = float(np.median(space)) * .96
         base = _seed(kappa, ds, limit, loop)
         if abs(base).max() > .001:
             attempt('Low curvature', base, True)
+            if target is not None:
+                attempt('Early setup', base, True, 38.)
+                attempt('Late setup', base, True, 15.)
             # On long constant-radius turns a short inside line can win
             # even if it carries less speed than a wide, low-curvature arc.
             short = _blur(np.tanh(kappa * 280), round(21 / step), loop)
@@ -391,19 +535,24 @@ def plan(road: Road, vehicle: Vehicle, settings: Settings) -> Plan:
             for label, shift in [('Late apex', 2.), ('Early apex', -2.)]:
                 attempt(label, np.interp(s - shift, s, base, period=period), True)
 
-            # Local direct search. Shift or tighten one turn at a time,
-            # recalculating the entire speed trace, including downstream exits.
-            if winner is not None:
-                strength = _blur(abs(kappa), round(10 / step), loop)
-                for j in range(6):
-                    i = int(np.argmax(strength))
-                    if strength[i] < .002:
+            def refine(weights, fine):
+                # Search one bend at a time. The odd perturbation advances
+                # or delays the apex. The even one tightens or widens it.
+                count, spacing, floor = (2, 30, 1.e-6) if fine else (6, 38, .002)
+                label = 'Exit' if fine else 'Refine'
+                step_size = min(.55, limit*.22) if fine else min(1.1, limit*.35)
+                for j in range(count):
+                    i = int(np.argmax(weights))
+                    if weights[i] < floor:
                         break
                     d = s - s[i]
                     if loop:
                         d = (d + period / 2) % period - period / 2
-                    strength[abs(d) < 38] = 0.
-                    span = np.clip(1 / max(.001, abs(kappa[i])) * .4, 12., 32.)
+                    weights[abs(d) < spacing] = 0.
+                    if fine:
+                        span = np.clip(winner.speed[i] * .58, 9., 19.)
+                    else:
+                        span = np.clip(1 / max(.001, abs(kappa[i])) * .4, 12., 32.)
                     if loop:
                         phase = d * (2*np.pi / period)
                         x = np.sin(phase/2) * period / (np.pi*span)
@@ -413,8 +562,16 @@ def plan(road: Road, vehicle: Vehicle, settings: Settings) -> Plan:
                     bump = np.exp(-.5 * x*x)
                     prior = winner.offset
                     for k, shift in enumerate((bump, -bump, y*bump, -y*bump)):
-                        trial = prior + min(1.1, limit * .35) * shift
-                        attempt(f'Refine {j+1}.{k+1}', trial, True)
+                        trial = prior + step_size * shift
+                        attempt(f'{label} {j+1}.{k+1}', trial, True)
+
+            if winner is not None:
+                refine(_blur(abs(kappa), round(10 / step), loop), False)
+                # Revisit two high-curvature bottlenecks identified by the
+                # resulting speeds. Every trial recomputes all braking zones.
+                weights = _blur(1. / np.maximum(winner.speed, 4.)**2, round(7/step), loop)
+                weights *= abs(winner.curvature) / (.015 + abs(winner.curvature))
+                refine(weights, True)
     if winner is None:
         raise ValueError(issues[0] if issues else 'No admissible line found.')
     return replace(winner, candidates=times.copy())

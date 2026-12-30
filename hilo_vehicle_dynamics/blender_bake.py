@@ -13,7 +13,8 @@ from . import api
 from . import blender_mesh as geo
 from . import road as roads
 from .dynamics import tire_width
-from .model import PROFILES, Settings
+from .model import PROFILES
+from . import blender_rig
 
 
 def metres(scene):
@@ -26,7 +27,9 @@ def source_road(context, opt):
     """Read the original control structure at its evaluated world transform."""
     if opt.route != 'ACTIVE':
         return roads.demo(opt.route)
-    ob = context.active_object
+    ob = opt.route_object or context.active_object
+    if ob and context.scene.objects.get(ob.name) != ob:
+        raise ValueError('Pinned road is outside this scene. Select another route.')
     if ob is None or ob.type not in {'MESH','CURVE'}:
         raise ValueError('Select a Bézier or poly centerline, or a one-quad-wide road mesh.')
     if ob.mode != 'OBJECT':
@@ -114,7 +117,7 @@ def _snapshot(context, opt, vehicle, root, add, allocated):
         if src.type != 'MESH' or src.hide_render:
             continue
         ev = src.evaluated_get(deps)
-        me = bpy.data.meshes.new_from_object(ev, depsgraph=deps)
+        me = bpy.data.meshes.new_from_object(ev, preserve_all_data_layers=True, depsgraph=deps)
         allocated.append(me)
         if not me.vertices:
             bpy.data.meshes.remove(me)
@@ -125,6 +128,7 @@ def _snapshot(context, opt, vehicle, root, add, allocated):
         if tf.determinant()<0:
             me.flip_normals()
         item = add('Snapshot • ' + src.name, 'snapshot', me, root)
+        blender_rig.copy_appearance(ev,item)
         children.append(item)
     if not children:
         raise ValueError('Snapshot requires at least one render-enabled mesh.')
@@ -147,22 +151,36 @@ def generate(context):
     scene = context.scene
     o = scene.hilo
     road = source_road(context, o)
-    vehicle = PROFILES[o.profile]
+    from .blender_ui import motion_settings
+    rig = blender_rig.inspect_car(context, o) if o.output == 'AUTO' else None
+    vehicle = rig.vehicle if rig else PROFILES[o.profile]
     fps = scene.render.fps / scene.render.fps_base
-    config = Settings(mode=o.mode, profile=o.profile, speed_kmh=o.speed_kmh,
-                      margin=o.margin, pace=o.pace, grip=o.grip,
-                      start_kmh=o.start_kmh if o.limit_start and not road.closed else None,
-                      end_kmh=o.end_kmh if o.limit_end and not road.closed else None)
-    plan, data, report = api.run(road, config, fps)
+    config = motion_settings(o,road.closed)
+    plan, data, report = api.run(road, config, fps, vehicle=vehicle)
     unit = metres(scene)
-    first = scene.frame_current if o.at_cursor else scene.frame_start
-    frames = first + fps * data['t']
-    if abs(frames[-1]) > 1048574 or len(frames) > 200000:
+    first = float(scene.frame_current if o.at_cursor else scene.frame_start)
+    mark = report.get('mark')
+    if o.lock_frame and mark is not None:
+        first = float(o.mark_frame)-mark['time']*fps
+    # Blender evaluates actions after scene time stretching. Keep report,
+    # cues and playback in timeline frames and transform only the action keys.
+    time_map = scene.render.frame_map_old / scene.render.frame_map_new
+    timeline = first + fps * data['t']
+    frames = time_map * timeline
+    if max(np.max(abs(frames)),np.max(abs(timeline)))>1048574 or len(frames)>200000:
         raise ValueError('Drive is too long to bake. Split the shot or reduce render FPS.')
-    if np.min(np.diff(frames.astype('f'))) <= 0.0001:
-        # Blender cannot represent subframes closer than its floating-point precision.
-        keep = np.r_[True, np.diff(frames.astype('f')) > .0001]
-        keep[-2:] = [False, True]
+    # Blender may collapse nearby fractional keys. Protect a camera mark and
+    # both physical endpoints over adjacent regular frame samples.
+    close = np.flatnonzero(np.diff(frames.astype('f'))<=.001)
+    if len(close):
+        keep = np.ones(len(frames),dtype=bool)
+        pinned = {0, len(frames)-1}
+        if mark is not None:
+            pinned.add(int(np.argmin(abs(data['t']-mark['time']))))
+        for i in close:
+            if i in pinned and i+1 in pinned:
+                raise ValueError('Mark too near an endpoint for this frame precision.')
+            keep[i if i+1 in pinned else i+1] = False
         frames = frames[keep]
         data = {k:v[keep] for k,v in data.items()}
     with tempfile.TemporaryDirectory() as tmp:
@@ -202,14 +220,22 @@ def generate(context):
             _animate(sprung,frames,[('rotation_euler',0,data['body_roll']),
                                     ('rotation_euler',1,data['body_pitch']),
                                     ('location',2,data['body_heave'])])
-            for i, key in enumerate(('FL','FR','RL','RR')):
+            hubs,rotors = {},{}
+            for i, key in enumerate(blender_rig.CORNERS):
                 pivot = add('Hub ' + key, 'hub_'+key, None, root)
                 pivot.location.x = vehicle.wheelbase*(.5 if i<2 else -.5)
-                pivot.location.y = vehicle.track*(.5 if i%2==0 else -.5)
+                track = vehicle.axles[i//2][0] if vehicle.axles else vehicle.track
+                pivot.location.y = track*(.5 if i%2==0 else -.5)
                 _animate(pivot,frames,[('rotation_euler',2,data['steer'][:,i]),
                                       ('location',2,data['wheel_z'][:,i])])
                 rim = add('Wheel ' + key, 'wheel_'+key, wheel,pivot)
                 _animate(rim,frames,[('rotation_euler',1,data['spin'][:,i])])
+                hubs[key],rotors[key] = pivot,rim
+            if rig:
+                blender_rig.duplicate(context,rig,sprung,hubs,rotors,add,allocated)
+                take['hilo_rig'] = json.dumps(rig.diagnostics)
+                take['hilo_wheels'] = json.dumps({k:[o.name for o in group]
+                                                 for k,group in rig.wheels.items()})
 
         if o.route != 'ACTIVE' or o.draw_road:
             mesh = geo.ribbon(road, o.mode not in {'LEFT','RIGHT'}, materials)
@@ -230,10 +256,11 @@ def generate(context):
         csv_text.write(csv_data)
         take['hilo_csv'] = csv_text
         take['hilo_root'] = root
-        take['hilo_start'] = int(first)
-        take['hilo_end'] = float(frames[-1])
+        take['hilo_start'] = float(first)
+        take['hilo_end'] = float(timeline[-1])
+        take['hilo_time_map'] = float(time_map)
         take['hilo_fps'] = float(fps)
-        take['hilo_source'] = context.active_object.name if o.route == 'ACTIVE' else o.route
+        take['hilo_source'] = (o.route_object or context.active_object).name if o.route == 'ACTIVE' else o.route
         take['hilo_settings'] = json.dumps(asdict(config))
         take['hilo_summary'] = json.dumps(report, default=lambda x:x.tolist())
         take['hilo_label'] = plan.label

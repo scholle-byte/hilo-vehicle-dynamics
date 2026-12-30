@@ -13,7 +13,7 @@ from .planner import plan
 from .dynamics import sample
 from .audit import check_motion
 
-VERSION = '0.1.0'
+VERSION = '0.2.0'
 
 
 def _check(road, settings, fps):
@@ -63,37 +63,125 @@ def _section(s, key):
     return float(np.max(np.abs(s[key])))
 
 
-def run(road, settings=Settings(), fps=30.):
-    """Return a spatial plan, time series and a JSON-compatible diagnostic report."""
-    _check(road, settings, fps)
-    v = PROFILES[settings.profile]
-    v = replace(v, mu=v.mu*settings.grip)
-    p = plan(road,v,settings)
+def _trajectory(road, v, config, fps):
+    p = plan(road, v, config)
     if not all(np.all(np.isfinite(a)) for a in
-               (p.xyz,p.speed,p.curvature,p.clearance,p.offset,p.utilization)):
+               (p.xyz, p.speed, p.curvature, p.clearance, p.offset, p.utilization)):
         raise ValueError('Invalid spatial solution.')
-    if p.clearance.min() < settings.margin-1e-4 or p.utilization.max() > 1.0001:
+    if p.clearance.min() < config.margin-1e-4 or p.utilization.max() > 1.0001:
         raise ValueError('Line exceeds the requested clearance or tyre force budget.')
-    a = np.diff(p.xyz,axis=0,append=p.xyz[:1] if road.closed else p.xyz[-1:])
-    duration = np.sum(2*np.linalg.norm(a,axis=1)/np.maximum(p.speed+np.roll(p.speed,-1),1e-9))
-    if duration*fps > 100000 or duration>1800:
+    a = np.diff(p.xyz, axis=0, append=p.xyz[:1] if road.closed else p.xyz[-1:])
+    duration = np.sum(2*np.linalg.norm(a, axis=1)/np.maximum(p.speed+np.roll(p.speed,-1),1e-9))
+    if duration*fps > 100000 or duration > 1800:
         raise ValueError('Take is too long. Split into shots or reduce frame rate.')
-    s = sample(road,v,p,fps)
+    mark = None
+    if config.mark_at is not None:
+        from .planner import mark_time, mark_value
+        when = mark_time(road, v, p, config.mark_at)
+        actual = mark_value(road, p.offset, config.mark_at)
+        error = abs(actual - config.mark_offset)
+        if error > config.mark_tolerance + 1.e-5:
+            raise ValueError('The selected line missed the requested mark.')
+        mark = dict(time=float(when), offset=float(actual), error=float(error))
+    return p, duration, mark
+
+
+def _sample(road, v, p, config, fps, duration, mark, *, audit=False):
+    kwargs = {}
+    if config.tires:
+        kwargs['tires'] = True
+    if mark is not None:
+        kwargs['key_time'] = mark['time']
+        if config.align_mark and not audit:
+            kwargs['align_key'] = True
+    s = sample(road, v, p, fps, **kwargs)
     if not all(len(x)==len(s['t']) and np.isfinite(x).all() for x in s.values()):
         raise ValueError('Invalid motion sample.')
     if np.any(np.diff(s['t'])<=0) or abs(float(s['t'][-1])-duration)>.001:
         raise ValueError('Unexpected time mapping.')
+    return s
+
+
+def _steer_rate(s):
+    return float(np.max(abs(np.diff(s['steer'],axis=0))/np.diff(s['t'])[:,None]))
+
+
+def _evaluate(road, v, settings, fps):
+    """Use a fixed audit cadence so changing shot FPS cannot pick another line."""
+    attempts = []
+    config = settings
+    for _ in range(7):
+        p, duration, mark = _trajectory(road, v, config, fps)
+        if not settings.tires:
+            return p, _sample(road,v,p,config,fps,duration,mark), mark, attempts
+        # Always evaluate axle capacity at 120 Hz, even for a 24 fps shot.
+        trial = _sample(road,v,p,config,120.,duration,mark,audit=True)
+        peak = max(_section(trial,k) for k in ('demand_front','demand_rear'))
+        steer = _section(trial,'steer')/v.steer_limit
+        rate = _steer_rate(trial)/v.steer_rate
+        limited = bool(np.any(trial['tire_limited']))
+        from .audit import footprint
+        gap = float(np.min(footprint(road,v,settings.mode,p,trial)))
+        attempts.append(dict(pace=float(config.pace), margin=float(config.margin),
+                             speed_kmh=float(config.speed_kmh), peak_demand=peak, steering_fraction=float(steer),
+                             rate_fraction=float(rate), limited=limited, gap_m=gap))
+        short = settings.margin - gap
+        # Retain a small rate reserve for subframes between audit samples.
+        if short <= 1.e-4 and not limited and max(peak,steer) <= 1.00001 and rate<=.98:
+            s = trial if fps==120. and not config.align_mark else _sample(road,v,p,config,fps,duration,mark)
+            if np.any(s['tire_limited']) or max(_section(s,k) for k in
+                                               ('demand_front','demand_rear')) > 1.00001:
+                raise ValueError('Tire demand spikes between audit samples. Lower pace or grip demand.')
+            if _steer_rate(s)>v.steer_rate*1.00001 or _section(s,'steer')>v.steer_limit*1.00001:
+                raise ValueError('Steering spike between audit samples. Lower the speed cap.')
+            return p,s,mark,attempts
+        # Replan instead of clipping the output steering channel or forcing a wheel inside the road.
+        margin = config.margin + (short+.04 if short>1.e-4 else 0.)
+        pace, speed = config.pace, config.speed_kmh
+        if limited or peak>1.00001:
+            pace = max(.3, pace*np.clip(.96/max(peak,1.),.78,.93))
+        # A speed-limited straight can still have short steering transients.
+        # Reducing the force budget alone may leave every speed unchanged.
+        if steer>1.00001 or rate>.98 or (limited and pace==config.pace):
+            cap = 3.6*p.speed.max()*np.clip(.92/max(steer,rate,1.),.75,.90)
+            speed = max(1., min(speed,cap))
+        if (pace,margin,speed)==(config.pace,config.margin,config.speed_kmh):
+            break
+        config = replace(config, pace=float(pace), margin=float(margin), speed_kmh=float(speed))
+    raise ValueError('No feasible tire response. Check road smoothness, lower speed or move the mark.')
+
+
+def run(road, settings=Settings(), fps=30., *, vehicle=None):
+    """Return a spatial plan, time series and a JSON-compatible diagnostic report."""
+    _check(road, settings, fps)
+    v = vehicle if vehicle is not None else PROFILES[settings.profile]
+    if v.axles is not None:
+        axes = np.asarray(v.axles,dtype=float)
+        if axes.shape != (2,3) or not np.isfinite(axes).all() or np.any(axes<=0):
+            raise ValueError('Use positive (track, radius, width) for front and rear axles.')
+        if np.any(axes[:,0]+axes[:,2] > v.width+.001):
+            raise ValueError('Wheel extents exceed the vehicle width.')
+    v = replace(v, mu=v.mu*settings.grip)
+    p,s,mark,attempts = _evaluate(road, v, settings, fps)
     warnings = []
     checks = check_motion(road,v,settings,p,s)
-    dt = np.diff(s['t'])
-    steer_rate = np.max(abs(np.diff(s['steer'],axis=0))/dt[:,None])
+    steer_rate = _steer_rate(s)
     if steer_rate > v.steer_rate*1.01:
         warnings.append('Inspect steering rate. Smooth the input or lower speed.')
     if _section(s,'steer') > v.steer_limit*1.01:
         warnings.append('Steering angle exceeds the profile limit.')
-    if np.max(abs(s['wheel_z']-v.radius)) > .10:
+    radii = np.repeat(axes[:,1],2) if v.axles is not None else v.radius
+    if np.max(abs(s['wheel_z']-radii)) > .10:
         warnings.append('Large wheel travel. Check the road surface and body clearance.')
     j = int(np.argmin(p.clearance))
+    cues = _events(s)
+    if mark is not None:
+        i = int(np.argmin(abs(s['t']-mark['time'])))
+        if abs(s['t'][i]-mark['time']) > 1.e-5:
+            raise ValueError('Missing control key at camera mark.')
+        mark['xyz'] = s['xyz'][i].tolist()
+        cues.insert(0,dict(cue='camera mark',time=mark['time'],distance=float(s['distance'][i]),
+                           speed_kmh=float(s['speed'][i]*3.6),value=mark['offset']))
     summary = dict(version=VERSION, checks=checks, run_id=_identity(road,v,settings,fps),
                    fidelity='Physics-informed CGI / generic parameters', settings=asdict(settings),
                    vehicle=asdict(v), selected=p.label, candidates={k:float(x) for k,x in p.candidates.items()},
@@ -104,7 +192,7 @@ def run(road, settings=Settings(), fps=30.):
                    max_steer_rate_deg_s=float(np.degrees(steer_rate)),
                    peak_lateral_g=_section(s,'ay')/9.80665,
                    peak_body_roll_deg=float(np.degrees(_section(s,'body_roll'))),
-                   cues=_events(s),warnings=warnings)
+                   mark=mark,tire_checks=attempts,cues=cues,warnings=warnings)
     return p,s,summary
 
 

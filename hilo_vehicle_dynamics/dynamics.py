@@ -58,6 +58,18 @@ def tire_width(vehicle):
     return .88 * (vehicle.width - vehicle.track)
 
 
+def _wheel_geometry(vehicle):
+    if vehicle.axles is None:
+        axes = [(vehicle.track, vehicle.radius, tire_width(vehicle))] * 2
+    else:
+        axes = vehicle.axles
+    data = np.asarray(axes, dtype=float)
+    if data.shape != (2, 3) or not np.isfinite(data).all() or np.any(data <= 0.):
+        raise ValueError("Both axles require positive track, tire radius and tire width.")
+    track, radius, width = np.repeat(data, 2, axis=0).T
+    return .5 * track * np.array([1., -1., 1., -1.]), radius, width
+
+
 def _dot(a, b):
     return np.einsum("...i,...i->...", a, b)
 
@@ -160,6 +172,7 @@ class _Trajectory:
 
         self.closed = road.closed
         self.vehicle = vehicle
+        self.wheel_y, self.radii, self.widths = _wheel_geometry(vehicle)
         self.plan = plan
         self.halfbase = .5 * vehicle.wheelbase
         nxt = np.roll(np.arange(len(plan.speed)), -1)
@@ -232,10 +245,11 @@ class _Trajectory:
         # stays finite at a stop and avoids a tangent/atan branch cut.
         yaw_per_m = y / self.halfbase
         v_left = y + self.halfbase * yaw_per_m
-        v_forward = x[:, None] - yaw_per_m[:, None] * self.vehicle.track * np.array([.5, -.5])
+        v_forward = x[:, None] - yaw_per_m[:, None] * self.wheel_y
         steer = np.zeros((len(t), 4))
-        steer[:, :2] = np.arctan2(v_left[:, None], v_forward)
-        roll_rate = np.column_stack((np.hypot(v_forward, v_left[:, None]), v_forward))
+        steer[:, :2] = np.arctan2(v_left[:, None], v_forward[:, :2])
+        roll_rate = v_forward.copy()
+        roll_rate[:, :2] = np.hypot(v_forward[:, :2], v_left[:, None])
         # Ax/ay are tire demand per mass in the direction of travel and its
         # in-plane left normal. Uphill and adverse camber require more force.
         acceleration = self.acc[i]
@@ -256,9 +270,9 @@ class _Trajectory:
                     roll=np.arctan2(left[:, 2], up[:, 2]), steer=steer,
                     sideslip=beta, yaw_rate=yaw_per_m * speed, ax=along, ay=lateral,
                     normal_g=interp(self.up_z) + normal_acc / _G, clearance=interp(p.clearance),
-                    utilization=interp(p.utilization), offset=interp(p.offset),
+                    utilization=interp(p.utilization), offset=self.offset.evaluate(u)[0][:, 0],
                     _forward=forward, _left=left, _up=up, _u=u,
-                    _normal_acc=normal_acc, _spin_per_m=roll_rate / self.vehicle.radius)
+                    _normal_acc=normal_acc, _spin_per_m=roll_rate / self.radii)
 
     def wheel_height(self, state):
         """Intersect four suspension axes with the smooth banked ribbon.
@@ -272,7 +286,7 @@ class _Trajectory:
         left = state["_left"][:, None, :]
         up = state["_up"][:, None, :]
         x = self.halfbase * np.array([1., 1., -1., -1.])
-        y = .5 * self.vehicle.track * np.array([1., -1., 1., -1.])
+        y = self.wheel_y
         anchor = state["xyz"][:, None, :] + x[:, None] * forward + y[:, None] * left
         u = state["_u"][:, None] + x / self.station_step
         for _ in range(6):
@@ -300,7 +314,7 @@ class _Trajectory:
         axle = np.cos(steer) * left - np.sin(steer) * forward
         side = abs(_dot(axle, normal))
         radial = np.sqrt(np.maximum(0., 1. - side**2))
-        width, radius = tire_width(self.vehicle), self.vehicle.radius
+        width, radius = self.widths, self.radii
         support = np.maximum.reduce([side * y0 * width + radial * r * radius
                                      for y0, r in TIRE_PROFILE])
         return (support - _dot(normal, rel)) / _dot(normal, up)
@@ -322,11 +336,13 @@ def _body(fixed, vehicle, dt, closed):
     return {"body_pitch": pitch, "body_roll": roll, "body_heave": .06 * np.tanh(heave / .06)}
 
 
-def sample(road, vehicle, plan, fps, *, hz=120.):
+def sample(road, vehicle, plan, fps, *, hz=120., tires=False, key_time=None, align_key=False):
     """Return a timestamped rig cache. Includes the physical end instant.
 
     Frame times sample the same trajectory regardless of output FPS. The body
-    modes and forward wheel spin are integrated separately at 120 Hz or finer.
+    modes and wheel spin use a separate time mesh (120 Hz by default).
+    Set tires=True for inverse yaw dynamics, or key_time for a camera mark.
+    With align_key=True the frame lattice is anchored to the mark.
     For a closed lap the seam repeats pose and speed, with accumulated spin
     and unwrapped yaw. A final key may need a fractional frame in Blender.
     """
@@ -342,10 +358,32 @@ def sample(road, vehicle, plan, fps, *, hz=120.):
     t = np.linspace(0., end, n + 1)
     dt = end / n
     fixed = path.state(t, force_dt=dt)
+    if tires:
+        from .tires import inverse, apply
+        response = inverse(fixed, vehicle, dt, road.closed)
+        apply(fixed, path, response)
     channels = _body(fixed, vehicle, dt, road.closed)
     frame_count = max(1, math.ceil(end * fps - 1.e-8))
     times = np.r_[np.arange(frame_count) / fps, end]
+    if key_time is not None:
+        if not math.isfinite(key_time) or not -1.e-6 <= key_time <= end + 1.e-6:
+            raise ValueError("Timing mark must lie within the take.")
+        if align_key:
+            # Neither endpoint moves to reach the camera mark. Fractional
+            # preroll and postroll keys preserve the original duration.
+            anchor = 0. if key_time <= 1.e-6 else end if end-key_time <= 1.e-6 else key_time
+            before, after = math.floor(anchor*fps), math.floor((end-anchor)*fps)
+            grid = anchor + np.arange(-before, after+1)/fps
+            times = np.r_[0., grid[(grid > 1.e-6) & (grid < end-1.e-6)], end]
+        else:
+            nearest = int(np.argmin(abs(times - key_time)))
+            if abs(times[nearest] - key_time) > 1.e-6:
+                times = np.insert(times, np.searchsorted(times, key_time), key_time)
+            elif 0 < nearest < len(times)-1:
+                times[nearest] = key_time
     pose = path.state(times)
+    if tires:
+        apply(pose, path, {k: np.interp(times, t, v) for k, v in response.items()})
     for name, value in channels.items():
         pose[name] = np.interp(times, t, value)
     pose["wheel_z"] = path.wheel_height(pose)

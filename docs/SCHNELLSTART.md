@@ -1,0 +1,35 @@
+# In Blender zur ersten Fahrt
+
+**HILO Vehicle Dynamics 0.2.0** erzeugt pro Fahrt eine neue Collection mit editierbaren Keyframes. Für die Wiedergabe einer gespeicherten Fahrt braucht man das Add-on nicht.
+
+## Direkt losfahren
+
+1. In Blender unter **Preferences → Add-ons → Install from Disk** die Datei **HILO-Vehicle-Dynamics-0.2.0.zip** wählen und HILO aktivieren. Wer aus dem Repository installiert, erstellt die passende ZIP vorher mit `python build_addon.py`. Die ZIP unter GitHubs „Code“ enthält den gesamten Quellbaum und eignet sich dafür nicht.
+2. Im 3D-Fenster in den **Object Mode** wechseln. Mit **N** die Seitenleiste öffnen und **HILO** wählen.
+3. **Race** anklicken. **Downhill S** und **Animated proxy** lassen. Mit **Bake & frame** die Fahrt berechnen. Die Zeitleiste und der Ausschnitt werden angepasst. In einer aktiven Kameraansicht bleibt die Kamera erhalten. **Space** spielt die Fahrt.
+4. Über **Shot cues** direkt zum Bremsen, zum langsamsten Punkt oder zur höchsten Querbelastung springen. Für einen zweiten Take z. B. **Grip** auf **0.65** setzen und erneut backen. Unter **Take → Solo take** lässt sich eine Fahrt in der aktiven Ansichtsebene isolieren, auch für den Render. **Restore all** stellt die vorherige Sichtbarkeit der HILO-Collections wieder her.
+
+**Generate Drive** erzeugt nur den Take und lässt den Zeitbereich und die Ansicht unverändert. **Bake & frame** ist die Abkürzung fürs Ausprobieren. Beim Wechsel der Bildrate oder der Zeitdehnung erneut backen.
+
+## Mit eigener Straße und eigenem Auto
+
+1. Eine einzelne Bézier- oder Poly-Kurve in Fahrtrichtung auswählen und **Pin road** anklicken. Für eine Kurve die gesamte Straßenbreite in Metern und die Querneigung angeben. Alternativ einen offenen Streifen aus einer Reihe Quads mit fortlaufenden Kantenpaaren wählen. Die Reihenfolge der Punkte bestimmt die Fahrtrichtung. Bei einer bestehenden Renderstraße kann eine einfache Kurve als Leitlinie dienen.
+2. Im Outliner das gemeinsame Elternobjekt von Karosserie und vier Rädern auswählen, dann **Pin car**. Die Straße bleibt zugewiesen. Das Auto steht in Ruhestellung mit geraden Rädern, lokalem Z nach oben und korrektem Maßstab. Unter **Forward** die lokale Fahrzeugfront angeben. Bei Zentimeterszenen die Einheitenskala prüfen.
+3. **Check wheels** misst Radstand, Spurweiten und Radien. FL und FR sind aus Fahrersicht vorne links und rechts, RL und RR hinten. **Wheel overrides** weist einzelne Räder bei Bedarf per Objekt oder Elternobjekt zu. Bremssättel als `Caliper` oder `Bremssattel` benennen. Die vier Reifen brauchen getrennte, sichtbare Meshes. Ein einziges verschmolzenes Fahrzeugmesh eignet sich für **Rigid vehicle copy** mit starren Rädern.
+4. **Tour** wählt einen SUV rechts mit 70 km/h als Obergrenze, **Chase** ein Sportauto rechts mit 105 km/h und **Race** einen GT mit 180 km/h auf voller Streckenbreite. Ein Preset setzt bestehende Marken und Ein-/Ausfahrtslimits zurück. Für Linksverkehr danach **Left lane** wählen.
+5. Mit **Bake & frame** eine animierte Kopie anlegen. Das Original bleibt stehen. Es sollte außerhalb des Bildes liegen oder nach dem Backen für den Render ausgeblendet werden. Beim nächsten Backen die Reifenmeshes der Quelle wieder für den Render aktivieren. Die Kopie übernimmt die am aktuellen Frame ausgewerteten Meshes und verwendet dieselben Materialien. Ein bestehendes Armature-Rig oder dessen Verformungen werden nicht übertragen.
+
+## Ein Auto am richtigen Frame vorbeifahren lassen
+
+Im Modus **Race** zuerst **Camera mark** aktivieren. Den 3D-Cursor auf die Fahrbahn setzen und **Use 3D cursor** drücken. Alternativ **Road position (%)** und **Offset (m)** eingeben. Positiv bedeutet links aus Fahrersicht. Die Position beschreibt den Weg entlang der Straßenmitte. Der Zielpunkt liegt auf der Straße zwischen beiden Achsen, unabhängig vom Ursprung des Modells.
+
+Mit **Tolerance** auf **0** muss die Linie die Marke exakt treffen. Ist das innerhalb des erlaubten Fahrbereichs unmöglich, die Marke nach innen verschieben. Mit **Hit at frame** und z. B. **150** die ganze Fahrt zeitlich so verschieben, dass das Auto im gewünschten Bild ankommt. Die Geschwindigkeit folgt der neuen Linie. Bei sehr frühen Zielbildern können die ersten Keys vor Frame 0 liegen. Der Abspielbereich beginnt dann bei 0.
+
+## Was beim Prüfen zählt
+
+- **Tire response** schätzt Achslasten, Schräglauf und Lenkreaktion. Wird die Belastung zu hoch, berechnet HILO eine neue Fahrt mit mehr Platz, weniger Pace oder geringerem Tempolimit. Die Werte im Take zeigen das akzeptierte Ergebnis. Die Fahrzeugprofile sind generische Annahmen.
+- Unter **Tire contact** bei **Asphalt** das statische Straßenmesh wählen. Leer lassen verwendet die erzeugte Vorschau, sofern vorhanden. **Quick check** prüft bis zu 48 gleichmäßig verteilte Zeitpunkte plus wichtige Fahrereignisse. **Every frame** prüft jedes ganze Bild und die beiden Endpunkte für bis zu 2.000 Zeitpunkte. Die aktuelle Szene kehrt danach zum Ausgangsbild zurück.
+- **Worst** springt zur größten gefundenen Abweichung. Positive Millimeter bedeuten einen Luftspalt, negative ein Einsinken. Fehlende Treffer separat prüfen. Die Warnschwelle von 5 mm ist ein Richtwert für die Sichtkontrolle. Nach Änderungen den Test wiederholen.
+- Der Test tastet die Reifenunterseite am gebackenen Modell ab und verwendet das am Prüfstart ausgewertete Straßenmesh. Pro Rad und Zeitpunkt werden höchstens 256 Punkte abgefragt. Schmale Kanten, schnell wechselnde Oberflächen oder Zeiten zwischen Bildern können unentdeckt bleiben. Der Test ändert keine Keyframes. Er ersetzt keine Kollisionssimulation.
+
+Für Fahrten auf Asphalt, Vorvisualisierung und Kamerablocking ausgelegt. Driften, Sprünge, Bordsteinschläge und individuell vermessene Reifenkennfelder sind nicht simuliert. Getestet mit Blender 4.3.2 unter Linux. Blender 5.x auf macOS wurde bislang nicht praktisch geprüft.

@@ -5,48 +5,157 @@
 *{box-sizing:border-box}body{margin:0 auto;background:#eeeee9;color:#171a1a;font:15px Arial,Helvetica,sans-serif;max-width:1530px;padding:0 clamp(16px,4vw,82px);font-variant-numeric:tabular-nums}button,select{cursor:pointer;border:none;background:none;color:inherit;padding:0;font:inherit;transition:.18s}button:hover,select:hover{opacity:.72}button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid #009aac;outline-offset:3px}.mono,small,.label{font:11px/1.35 'SFMono-Regular',Consolas,monospace;text-transform:uppercase;letter-spacing:1px}
 header,.flex,.bar,nav,footer,.metric{display:flex;align-items:center;justify-content:space-between;gap:12px}header{height:65px;border-bottom:1px solid #c7cac5}#logo{display:flex;align-items:center;gap:18px}#logo b{font:bold italic 29px/1 Arial;letter-spacing:-2px}#logo em{color:#fa5029}nav{gap:4px}nav button{padding:9px 14px;border-radius:5px;font-weight:bold;font-size:13px}nav .on{background:#1d2121;color:#fff}
 h1{font-size:clamp(34px,4.2vw,68px);line-height:1;margin:7px 0 0;letter-spacing:-.055em}#intro{margin:26px 0 23px;align-items:end}#intro small{color:#646866}
-#compare{display:flex;gap:7px}#compare button{border:1px solid #b5b8b5;padding:10px 15px;border-radius:7px;text-align:left;min-width:123px}#compare button strong{font-size:23px;letter-spacing:-.05em;display:block;margin-top:3px}#compare button span{font-size:13px}#compare .on{background:#ff5429;color:#160f09;border-color:#ff5429}
-main{background:#171b1c;border-radius:12px;display:grid;grid-template-columns:1fr 285px;color:#fafaf7;overflow:hidden}#stage{position:relative;min-width:0;min-height:360px;background:#1a1e20}canvas{display:block;width:100%;height:100%}#map{position:absolute;inset:0}.overlay{position:absolute;left:20px;right:20px;font-size:12px;pointer-events:none}.overlay *{pointer-events:auto}.overlay.top{top:18px}.overlay.bottom{bottom:16px;color:#bac2c2}.badges{display:flex;gap:14px;align-items:center}.badges span:before{content:'';display:inline-block;width:17px;border-top:3px solid #ff6439;margin-right:6px;vertical-align:middle}#ref:before{border-top:2px dashed #86ece1}#follow{border:1px solid #565c60;background:#282c2f;padding:8px 11px;border-radius:5px;font-weight:600}.track{padding:22px;border-left:1px solid #383d3d}.track small,.metric span{color:#b0bab9}.metric{border-top:1px solid #383d3d;padding:10px 0;font-size:14px}.metric b{font-weight:500}.speed{font-size:63px;font-weight:600;letter-spacing:-.065em;line-height:1;margin:6px 0 14px}.speed i{font:normal 16px Arial;letter-spacing:0;color:#979f9f}.gauge{height:5px;background:#424645;border-radius:3px;overflow:hidden;margin-bottom:19px}.gauge div{height:100%;background:#ff6137}#grip{color:#ff774e}#stats{margin-top:5px}
+#compare{display:flex;gap:7px}#compare button{border:1px solid #b5b8b5;padding:10px 12px;border-radius:7px;text-align:left;min-width:108px}#compare button strong{font-size:23px;letter-spacing:-.05em;display:block;margin-top:3px}#compare button span{font-size:13px}#compare .on{background:#ff5429;color:#160f09;border-color:#ff5429}
+main{background:#171b1c;border-radius:12px;display:grid;grid-template-columns:1fr 292px;color:#fafaf7;overflow:hidden}#stage{position:relative;min-width:0;min-height:385px;background:#1a1e20}canvas{display:block;width:100%;height:100%}#map{position:absolute;inset:0}.overlay{position:absolute;left:20px;right:20px;font-size:12px;pointer-events:none}.overlay *{pointer-events:auto}.overlay.top{top:18px}.overlay.bottom{bottom:16px;color:#bac2c2}.badges{display:flex;gap:14px;align-items:center}.badges span:before{content:'';display:inline-block;width:17px;border-top:3px solid #ff6439;margin-right:6px;vertical-align:middle}#ref:before{border-top:2px dashed #86ece1}#follow{border:1px solid #565c60;background:#282c2f;padding:8px 11px;border-radius:5px;font-weight:600}.track{padding:22px;border-left:1px solid #383d3d}.track small,.metric span{color:#b0bab9}.metric{border-top:1px solid #383d3d;padding:10px 0;font-size:14px}.metric b{font-weight:500}.speed{font-size:63px;font-weight:600;letter-spacing:-.065em;line-height:1;margin:6px 0 14px}.speed i{font:normal 16px Arial;letter-spacing:0;color:#979f9f}.gauge{height:5px;background:#424645;border-radius:3px;overflow:hidden;margin-bottom:19px}.gauge div{height:100%;background:#ff6137}#grip{color:#ff774e}#stats{margin-top:5px}
 .bar{margin:13px 0 10px}.bar .flex{gap:8px}#play{background:#161b1b;color:white;display:grid;place-items:center;min-width:41px;height:41px;border-radius:100%}#scale{padding:5px;border-radius:4px;font-size:14px}.time{font-size:14px;font-weight:600;min-width:85px}.time span{color:#686e6a}input[type=range]{accent-color:#f75224;min-width:65px;flex:1;cursor:pointer}#jump{display:flex;flex-wrap:wrap;gap:6px}#jump button,#csv{background:#e2e3de;padding:8px 10px;border-radius:5px;font-size:12px}#csv{background:none;border:1px solid #c5c7c3}
 #graph{background:#fff;border-radius:9px;overflow:hidden;padding:15px 20px 10px}#plot{height:126px;cursor:crosshair;touch-action:none}#caption{font-size:14px;color:#555d59;margin:12px 0;line-height:1.55}.switch{display:flex;gap:17px;font-size:13px}.switch .on{font-weight:700;color:#d34319;text-decoration:underline;text-underline-offset:5px}footer{padding:12px 0 20px;color:#555d59;border-top:1px solid #c7cac5;font-size:12px;line-height:1.5}
-@media(max-width:970px){main{grid-template-columns:1fr 235px}.track{padding:17px}#intro{flex-wrap:wrap}#compare button{min-width:105px}h1{font-size:40px}.bar{flex-wrap:wrap}#jump{order:5;width:100%}#logo small{display:none}}
+@media(max-width:1120px){main{grid-template-columns:1fr 235px}.track{padding:17px}#intro{flex-wrap:wrap}#compare button{min-width:105px}h1{font-size:40px}.bar{flex-wrap:wrap}#jump{order:5;width:100%}#logo small{display:none}}
 @media(max-width:720px){header{height:auto;align-items:start;gap:9px;padding:15px 0;flex-direction:column}#logo small{display:block}nav{width:100%;justify-content:start}nav button{font-size:12px;padding:7px 8px}#intro{margin:17px 0 13px}#compare{width:100%;gap:5px}#compare button{flex:1;min-width:0;padding:8px}#compare button strong{font-size:20px}#compare button span{font-size:12px}h1{font-size:clamp(30px,8vw,40px)}main{display:block}#stage{min-height:280px}.track{border:none;display:grid;grid-template-columns:1fr 1.4fr;align-items:center;gap:4px 14px;padding:10px 14px}.speed{font-size:46px}.metric{padding:6px 0;font-size:12px}.overlay{left:10px;right:10px}.overlay.top{top:10px}.badges{gap:8px;font-size:11px}.badges span:before{width:10px}.mono,small{font-size:10px}#graph{padding:13px 10px 4px}#graph small{display:none}.switch{gap:12px;font-size:12px}#plot{height:115px}#jump button{font-size:11px}footer{flex-wrap:wrap}#scale{width:52px}#csv{font-size:11px}#play{min-width:34px;height:34px}.bar{gap:5px}.time{font-size:12px;min-width:70px}}
+#intro{margin:20px 0;flex-wrap:wrap}
+#compare{flex-wrap:wrap}#compare button{flex-grow:1}#compare em{display:block;color:#575c5a;font:10px/1.3 monospace;text-transform:uppercase;letter-spacing:.3px;margin-top:3px}#compare .on em{color:#281609}
+#compare button span{font-weight:bold}.track{padding:18px 22px}.metric{padding:7px 0}.speed{font-size:57px;margin:4px 0 11px}.gauge{margin-bottom:12px}
+#calibration{border-top:1px solid #52575b;margin-top:3px;padding-top:12px}#calibration small{color:#f3f5ef;font-size:10px}
+.axle{display:grid;grid-template-columns:39px 1fr 43px 48px;align-items:center;font-size:12px;gap:7px;margin-top:9px;color:#cdd3d0}
+.axle div{height:6px;border-radius:4px;background:#434b4c}.axle i{border-radius:4px;height:100%;display:block;background:#ff7047}.axle:last-child i{background:#86ece1}
+.axle b,.axle span:last-child{text-align:right;font-weight:normal;color:#fff}
+#reviewbar{padding:0 0 11px;font-size:12px;color:#424a47;flex-wrap:wrap;gap:8px}#reviewbar .flex{gap:7px}#reviewbar select{background:#e2e4dd;padding:7px 9px;border-radius:5px;font-weight:bold;font-size:12px}
+#cue{color:#1e2620;font-weight:bold;cursor:pointer;background:#ffdb78;padding:8px 11px;border-radius:5px}
+#cue[hidden],#calibration[hidden]{display:none}
+#graph .flex{flex-wrap:wrap}#channel{margin:0;gap:4px;display:flex;flex-wrap:wrap}
+#channel button{padding:7px 9px;border-radius:5px;font-weight:bold;font-size:12px}
+#channel .on{background:#252b2a;color:#fff;text-decoration:none}
+#plot{height:136px}#plotlabel{font-size:12px;color:#474e4c;margin-top:8px}
+#plotlabel b{color:#cf471d}#plotlabel em{font-weight:bold;color:#20746c;font-style:normal}
+#scope{border:1px solid #c1c6c1;padding:7px;border-radius:5px;font-size:12px}
+#run{white-space:nowrap}#caption{font-size:13px}
+#prev,#next{background:#dddfda;border-radius:50%;width:30px;height:30px;flex-shrink:0;font:21px/1 Arial}
+#play{flex-shrink:0}#ghost{font-size:12px;color:#c2d3d1;margin-left:10px}#stats{margin:0}
+#statfoot{color:#bdc3c0;font-size:12px;padding-top:9px;line-height:1.55;border-top:1px solid #383d3d}
+#jump button{white-space:nowrap}#jump button.current{background:#ffdb78}#frame{white-space:nowrap}
+#status{font-size:12px;color:#535d59}footer{gap:12px}
+@media(min-width:1121px) and (max-width:1340px){h1{font-size:40px}#compare button{min-width:100px}}
+@media(max-width:1120px){#compare{width:100%}.track{padding:15px}.axle{gap:4px;font-size:11px}.switch{gap:8px}#stage{min-height:360px}}
+@media(max-width:720px){
+ #compare{display:grid;grid-template-columns:repeat(3,1fr);gap:5px}
+ #compare button{min-width:0;padding:7px}#compare button span{font-size:11px}#compare button strong{font-size:18px}
+ #compare em{font-size:9px}#reviewbar{font-size:11px}#reviewbar .flex{gap:4px}#reviewbar select{padding:7px 2px;font-size:11px;max-width:105px}#cue{width:100%}
+ #stage{min-height:260px}#follow{font-size:11px;padding:7px}.badges{font-size:10px;flex-wrap:wrap;gap:6px}
+ .speed{font-size:41px;margin-bottom:8px}.speed i{font-size:12px}.track{padding:9px 13px}.metric{padding:4px 0}.gauge{margin-bottom:6px}
+ #stats .metric:nth-last-child(-n+2){display:none}
+ #calibration{grid-column:1/-1;margin:0;padding-top:5px}.axle{grid-template-columns:40px 1fr 48px 45px;margin-top:6px}#statfoot{grid-column:1/-1;padding-top:4px}
+ .bar{margin:9px 0;gap:5px}#play{height:34px}#prev,#next{width:25px;height:25px}#scale{width:47px;font-size:12px}
+ .time{font-size:11px;min-width:73px;white-space:nowrap}input[type=range]{min-width:34px;width:50px}#jump{gap:4px}#jump button{font-size:11px;padding:6px 7px}
+ #channel button{padding:6px;font-size:11px}#plotlabel{font-size:11px}#graph{padding:9px}#plot{height:114px}
+ #logo{gap:11px}nav{gap:0;flex-wrap:wrap}nav button{font-size:11px;padding:8px 7px}
+ #intro{margin:13px 0}#caption{font-size:12px}footer{font-size:11px}#ghost{display:none}
+}
 </style></head>
 <body>
-<header><div id="logo"><b>HILO<em>.</em></b><small>Line Lab &nbsp; / &nbsp; 01</small></div><nav id="tracks" aria-label="Strecken"></nav></header>
+<header><div id="logo"><b>HILO<em>.</em></b><small id="version">Line Lab</small></div><nav id="tracks" aria-label="Strecken"></nav></header>
 <section class="flex" id="intro"><div><small id="sub"></small><h1 id="title"></h1></div><div id="compare"></div></section>
+<div id="reviewbar" class="flex">
+ <div class="flex"><label for="reference">Vergleich</label><select id="reference"></select>
+ <label for="sync">Sync</label><select id="sync"><option value="station">Strecke</option><option value="time">Zeit</option></select></div>
+ <button id="cue"></button><span id="status"></span>
+</div>
 <main><div id="stage"><canvas id="map" aria-label="Fahrbahn und Positionen der zwei Fahrzeuge"></canvas>
 <div class="overlay top flex"><div class="badges"><span id="active"></span><span id="ref"></span></div><button id="follow">Nahansicht ＋</button></div>
 <div class="overlay bottom flex mono"><div id="pos"></div><div id="frame"></div></div></div>
-<div class="track"><div><small>Tempo</small><div class="speed"><span id="speed"></span> <i>km/h</i></div><div class="gauge"><div id="bar"></div></div>
-<div class="metric"><span>Grip genutzt</span><b id="grip"></b></div></div>
-<div id="stats"><div class="metric"><span>Quer</span><b id="lat"></b></div><div class="metric"><span>Längs</span><b id="long"></b></div><div class="metric"><span>Lenkwinkel</span><b id="steer"></b></div><div class="metric"><span>Wanken</span><b id="roll"></b></div><div class="metric"><span>Randreserve</span><b id="gap"></b></div></div></div>
+<div class="track"><div><small>Tempo</small><div class="speed"><span id="speed"></span> <i>km/h</i><span id="ghost"></span></div>
+<div class="gauge"><div id="bar"></div></div>
+<div class="metric"><span>Grip gesamt</span><b id="grip"></b></div></div>
+<div id="stats">
+<div class="metric"><span>Lenkung</span><b id="steer"></b></div>
+<div class="metric"><span>Wanken</span><b id="roll"></b></div>
+<div class="metric"><span>Seitenversatz</span><b id="offset"></b></div>
+<div class="metric"><span>Randreserve</span><b id="gap"></b></div>
+<div class="metric"><span>Querlast</span><b id="lat"></b></div>
+<div class="metric"><span>Längslast</span><b id="long"></b></div></div>
+<div id="calibration" hidden><small>Achsen · Grip und Schräglauf</small>
+<div class="axle"><span>Vorn</span><div><i id="frontbar"></i></div><b id="front"></b><span id="frontslip"></span></div>
+<div class="axle"><span>Hinten</span><div><i id="rearbar"></i></div><b id="rear"></b><span id="rearslip"></span></div></div>
+<div id="statfoot"></div></div>
 </main>
-<div class="bar"><button id="play" aria-label="Start oder Pause">▶</button><select id="scale" aria-label="Abspielgeschwindigkeit"><option value=".25">¼×</option><option value=".5">½×</option><option selected value="1">1×</option><option value="2">2×</option><option value="4">4×</option></select>
-<input type="range" min="0" max="1" step=".0001" value=".4" id="scrub" aria-label="Abspielposition">
+<div class="bar">
+<button id="play" aria-label="Start oder Pause">▶</button>
+<button id="prev" aria-label="Ein Bild zurück">‹</button><button id="next" aria-label="Ein Bild vor">›</button>
+<select id="scale" aria-label="Abspielgeschwindigkeit"><option value=".125">⅛×</option><option value=".25">¼×</option><option value=".5">½×</option><option selected value="1">1×</option><option value="2">2×</option><option value="4">4×</option></select>
+<input type="range" min="0" max="1" step=".00001" value=".4" id="scrub" aria-label="Abspielposition">
 <div class="time" id="time"></div><div id="jump"></div></div>
-<section id="graph"><div class="flex"><div class="switch" id="channel"></div><small>ZEIT IN SEKUNDEN</small><button id="csv">Daten ↓</button></div><canvas id="plot" aria-label="Messkurven über die Zeit, klicken zum Springen"></canvas></section>
+<section id="graph"><div class="flex"><div class="switch" id="channel"></div><button id="csv">Take als CSV ↓</button></div>
+<div id="plotlabel"></div><canvas id="plot" aria-label="Messkurven, klicken oder ziehen zum Springen"></canvas></section>
 <p id="caption"></p>
-<footer><span>Vorschau mit generischen Fahrzeugwerten. Beide Fahrzeuge starten bei 0 s. Der Vergleich hält nach der Zieldurchfahrt an.</span><span class="mono" id="run"></span></footer>
+<footer><span id="description"></span><span class="mono" id="run"></span></footer>
 <script>
-const data=/*DATA*/[], $=id=>document.getElementById(id),num=(v,d=1)=>v.toFixed(d).replace('.',',');
-let index=0,mode=0,channel=5,near=false,t=0,playing=false,last=0;
-const A=()=>data[index].takes[mode], B=()=>data[index].takes[mode===0?1:0];
-function buttons(id,names,current,handler){$(id).replaceChildren(...names.map((name,i)=>{const b=document.createElement('button');b.textContent=name;b.onclick=()=>handler(i);b.classList.toggle('on',i===current);b.setAttribute('aria-pressed',String(i===current));return b}))}
-function choose(i,m){
- const same=i===index, prev=t;index=i;mode=m;const d=data[i], a=A(),b=B(),rep=a.report;
- buttons('tracks',data.map(r=>r.title),i,j=>{t=0;near=false;choose(j,0)});
- buttons('compare',d.takes.map(r=>r.name),m,j=>choose(index,j));
- Array.from($('compare').children).forEach((el,k)=>{el.replaceChildren();let tag=document.createElement('span'),val=document.createElement('strong');tag.textContent=d.takes[k].name;val.textContent=num(d.takes[k].report.duration,2)+' s';el.append(tag,val)});
- $('title').textContent=d.title;$('sub').textContent=d.subtitle+'  /  '+num(rep.distance,0)+' m';$('active').textContent=a.name;$('ref').textContent=b.name;
- const list=[['braking','Bremsen'],['left load','Linkskurve'],['right load','Rechtskurve'],['low speed','Tiefsttempo']].map(([k,label])=>[rep.cues.find(c=>c.cue===k),label]).filter(z=>z[0]);
- buttons('jump',list.map(x=>x[1]),-1,k=>seek(list[k][0].time));
- const diff=rep.duration-b.report.duration;
- $('caption').textContent=num(Math.abs(diff),2)+' s '+(diff>0?'langsamer':'schneller')+' als „'+b.name+'“. Kleinster berechneter Abstand zur Begrenzung '+num(rep.min_clearance,2)+' m bei '+num(rep.settings.margin,2)+' m Vorgabe. '+(rep.settings.grip<1?'Der Gripfaktor skaliert die Haftung des GT auf 65 %. ':'')+(rep.settings.profile==='SUV'?'Die Mittellinie zählt als Spurgrenze. ':'')+rep.warnings.join(' ');
- $('run').textContent='Take / '+rep.run_id.slice(0,8);change(channel);
- seek(same&&prev?Math.min(prev,rep.duration):rep.duration*(i===1?.36:.435))
+const data=/*DATA*/[], $=id=>document.getElementById(id), num=(v,d=1)=>v.toFixed(d).replace('.',',');
+const signed=(z,d=2)=>(z>0?'+':'')+num(z,d);
+let index=-1,mode=0,reference=1,channel=5,near=false,t=0,playing=false,last=0;
+const A=()=>data[index].takes[mode], B=()=>data[index].takes[reference], station=()=>$('sync').value==='station';
+const labels=[[5,'Tempo','km/h'],[8,'Lenkung','°'],[9,'Wanken','°'],[10,'Nicken','°'],[7,'Querlast','g'],
+              [14,'Versatz','m'],[3,'Höhe','m'],[20,'Achsgrip','%'],[22,'Schräglauf','°'],[24,'Achslasten','kN']];
+function buttons(id,names,current,handler){
+ $(id).replaceChildren(...names.map((name,i)=>{
+  const b=document.createElement('button');b.textContent=name;b.onclick=()=>handler(i);
+  b.classList.toggle('on',i===current);b.setAttribute('aria-pressed',String(i===current));return b
+ }))
 }
-function sample(r,z){const j=Math.min(r.rows.length-2,Math.floor(Math.max(z,0)*r.report.fps)),a=r.rows[j],b=r.rows[j+1],q=Math.min(1,Math.max(0,(z-a[0])/(b[0]-a[0])));return a.map((v,k)=>v+q*(b[k]-v))}
+function sample(take,z,col=0){
+ const rows=take.rows;let lo=0,hi=rows.length-1;
+ while(hi-lo>1){let j=(lo+hi)>>1;if(rows[j][col]<=z)lo=j;else hi=j}
+ const a=rows[lo],b=rows[hi],q=Math.min(1,Math.max(0,(z-a[col])/Math.max(1e-10,b[col]-a[col])));
+ return a.map((v,k)=>v+q*(b[k]-v))
+}
+function frameLabel(time,rep){
+ const f=time*rep.fps+(rep.start_frame??1), whole=Math.abs(f-Math.round(f))<.001;
+ return 'F '+(whole?String(Math.round(f)).padStart(4,'0'):num(f,2))
+}
+function choose(i,m,ref){
+ const same=i===index, previous=same?sample(A(),t):null;
+ index=i;mode=m;
+ reference=ref??(m===0?1:m===1?0:m===2?3:2);
+ const d=data[i];if(reference>=d.takes.length)reference=m===0?1:0;
+ const a=A(),b=B(),rep=a.report,cfg=rep.settings;
+ buttons('tracks',data.map(r=>r.title),i,j=>{near=false;choose(j,0)});
+ buttons('compare',d.takes.map(r=>r.name),m,j=>choose(index,j));
+ Array.from($('compare').children).forEach((el,k)=>{
+  const take=d.takes[k], rr=take.report, ss=rr.settings;
+  let tag=document.createElement('span'),val=document.createElement('strong'),meta=document.createElement('em');
+  tag.textContent=take.name;val.textContent=num(rr.duration,2)+' s';
+  meta.textContent=rr.mark?'Mit Marke':ss.profile==='SUV'?(ss.mode==='RIGHT'?'Rechts ':'Links ')+num(ss.speed_kmh,0):'Ohne Marke';
+  el.replaceChildren(tag,val,meta)
+ });
+ $('version').textContent='Line Lab  /  '+rep.version;
+ $('reference').replaceChildren(...d.takes.map((r,j)=>{
+  const o=document.createElement('option');o.textContent=r.name;o.value=j;o.selected=j===reference;return o
+ }).filter((_,j)=>j!==mode));
+ $('title').textContent=d.title;$('sub').textContent=d.subtitle+'  /  '+num(rep.distance,0)+' m';
+ $('active').textContent=a.name;$('ref').textContent=b.name;
+ const list=[['braking','Bremsen'],['left load','Links'],['right load','Rechts'],['low speed','Minimum'],['drive','Antrieb']]
+ .map(([k,label])=>[rep.cues.find(c=>c.cue===k),label]).filter(z=>z[0]);
+ buttons('jump',list.map(x=>x[1]),-1,k=>seek(list[k][0].time));
+ $('cue').hidden=!rep.mark;
+ if(rep.mark){
+  $('cue').textContent='◇ Marke  ·  '+frameLabel(rep.mark.time,rep)+'  ·  '+signed(rep.mark.offset)+' m';
+  $('cue').onclick=()=>seek(rep.mark.time)
+ }
+ $('calibration').hidden=!cfg.tires;
+ const chk=rep.tire_checks.at(-1);
+ const checks=rep.tire_checks.length;
+ $('statfoot').textContent=chk?'Reifenmodell  ·  '+checks+(checks===1?' Prüflauf':' Prüfläufe')+'  ·  Pace '+num(chk.pace*100,0)+' %':'Kinematik  ·  ohne Reifenkräfte';
+ const diff=rep.duration-b.report.duration;
+ $('status').textContent=(Math.abs(diff)<.005?'Gleiche Fahrzeit':signed(diff,2)+' s zu „'+b.name+'“');
+ const notes=['Kleinste Randreserve '+num(Math.min(rep.min_clearance,rep.checks.sampled_gap_m,rep.checks.midpoint_gap_m),2)+' m bei '+num(cfg.margin,2)+' m Vorgabe.'];
+ if(rep.mark) notes.push('Marke bei '+num(cfg.mark_at*100,2)+' % der Strecke nach '+num(rep.mark.time,3)+' s. Positiver Versatz liegt in Fahrtrichtung links.');
+ if(cfg.grip<1) notes.push('Gripfaktor '+num(cfg.grip*100,0)+' %.');
+ if(cfg.profile==='SUV') notes.push('Die Straßenmitte zählt als Spurgrenze.');
+ if(chk)notes.push('Das inverse Reifenmodell prüft die Kräfte an Vorder- und Hinterachse und senkt bei Bedarf das Tempo.');
+ $('caption').textContent=notes.concat(rep.warnings).join(' ');
+ $('description').textContent=(station()?'Gleicher Streckenpunkt für beide Takes.':'Gleichzeitiger Start. Der Vergleich hält nach dem Ziel an.')+' Generische Fahrzeugwerte. Mit ← und → bildweise prüfen.';
+ $('run').textContent='Take / '+rep.run_id.slice(0,8);
+ change(channel>=20&&!cfg.tires?5:channel);
+ const pos=previous?(station()?sample(a,previous[15],15)[0]:previous[0]):rep.mark?.time??rep.duration*.36;
+ seek(pos)
+}
 function ctx(id){const el=$(id),w=el.clientWidth,h=el.clientHeight,r=Math.min(devicePixelRatio||1,2),c=el.getContext('2d');if(el.width!==Math.round(w*r)||el.height!==Math.round(h*r)){el.width=Math.round(w*r);el.height=Math.round(h*r)}c.setTransform(r,0,0,r,0,0);c.clearRect(0,0,w,h);return [c,w,h]}
 function map(a,b){
  const [c,w,h]=ctx('map'), d=data[index], coords=[...d.left,...d.right],x=coords.map(p=>p[0]),y=coords.map(p=>p[1]),dx=Math.max(...x)-Math.min(...x),dy=Math.max(...y)-Math.min(...y),cx=near?a[1]:Math.min(...x)+dx/2,cy=near?a[2]:Math.min(...y)+dy/2;
@@ -61,39 +170,116 @@ function map(a,b){
  if(A().report.settings.profile==='GT'){for(const side of [left,right]){path(side,'#caccc6',Math.max(1.1,k*.46));path(side,'#d24a34',Math.max(1.1,k*.46),[Math.max(2.5,k*2.7),Math.max(2.5,k*2.7)])}}
  else path(d.center,'#bfc4c1',1,[4*k,6*k]);
  path(B().line,'#86ece1',2,[5,5]);path(A().line,'#ff6033',2.7);
+ const mark=A().report.mark;
+ if(mark){
+  const [x,y]=pt(mark.xyz),u=A().report.settings.mark_at*(d.center.length-Number(!d.closed));
+  const e=Math.round(u)%d.center.length,L=pt(d.left[e]),R=pt(d.right[e]);
+  c.lineWidth=1.6;c.strokeStyle='#ffe07f';c.setLineDash([3,3]);c.beginPath();c.moveTo(...L);c.lineTo(...R);c.stroke();c.setLineDash([]);
+  c.save();c.translate(x,y);c.rotate(Math.PI/4);c.strokeStyle='#ffe07f';c.lineWidth=2;
+  const r=Math.max(11,k*2.7);c.strokeRect(-r,-r,2*r,2*r);c.restore();
+ }
  function car(s,color,ghost){c.save();c.translate(...pt(s.slice(1,3)));c.rotate(-s[4]);let size=Math.max(ghost?14:20,k*4.7);c.scale(size/24,size/24);if(ghost)c.globalAlpha=.78;
- c.fillStyle='#101213';c.fillRect(-13,-6.4,26,12.8);c.fillStyle=color;c.beginPath();c.roundRect(-12,-5.5,24,11,2);c.fill();c.fillStyle='#1f2c30';c.fillRect(2,-4.5,4,9);c.fillRect(-7,-4.5,3,9);c.fillStyle='#ffffff';c.fillRect(9,-4,2,2);c.fillRect(9,2,2,2);c.restore()}
+ c.fillStyle='#101213';c.fillRect(-13,-6.4,26,12.8);c.fillStyle=color;c.beginPath();c.roundRect(-12,-5.5,24,11,2);c.fill();c.fillStyle='#1f2c30';c.fillRect(2,-4.5,4,9);c.fillRect(-7,-4.5,3,9);c.fillStyle='#ffffff';c.fillRect(9,-4,2,2);c.fillRect(9,2,2,2);
+ if(near){
+  c.fillStyle='#0c0e0e';
+  for(let n=0;n<2;n++){
+   c.save();c.translate(7,n?5:-5);c.rotate(-s[18+n]*Math.PI/180);c.fillRect(-2,-.8,4,1.6);c.restore();
+   c.fillRect(-9,n?4.2:-5.8,4,1.6)
+  }
+ }c.restore()}
  car(b,'#86ece1',true);car(a,'#ff6132',false);c.restore();
 }
-const channels=[[5,'Tempo','km/h'],[7,'Querlast','g'],[8,'Lenkung','°'],[3,'Höhe','m']];
-function change(j){channel=j;buttons('channel',channels.map(v=>v[1]),channels.findIndex(v=>v[0]===j),z=>{change(channels[z][0]);draw()})}
-function chart(){
- const [c,w,h]=ctx('plot'), a=A(), b=B(), vals=[...a.rows,...b.rows].map(v=>v[channel]),hi=Math.max(...vals),lo=Math.min(...vals),range=Math.max(.1,hi-lo),tmax=Math.max(a.report.duration,b.report.duration),x=v=>45+(w-55)*v/tmax,y=v=>h-23-(h-38)*(v-lo)/range;
+function change(j){
+ channel=j;
+ const list=labels.filter(([k])=>k<20||A().report.settings.tires);
+ buttons('channel',list.map(v=>v[1]),list.findIndex(v=>v[0]===j),z=>{change(list[z][0]);draw()})
+}
+function extent(){
+ return station()?100:channel>=20?A().report.duration:Math.max(A().report.duration,B().report.duration)
+}
+function chart(a,b){
+ const [c,w,h]=ctx('plot'),k=channel,pair=k>=20,col=station()?15:0,max=extent(),p1=A().rows,p2=pair?p1:B().rows,z=pair?k+1:k;
+ const [,,unit]=labels.find(q=>q[0]===k);
+ let hi=-Infinity,lo=Infinity;
+ for(const [rows,n] of [[p1,k],[p2,z]])for(const v of rows){hi=Math.max(hi,v[n]);lo=Math.min(lo,v[n])}
+ if(k===20){hi=100;lo=0}
+ if(hi-lo<.1){hi+=.05;lo-=.05}
+ const x=v=>50+(w-64)*v/max, y=v=>h-22-(h-34)*(v-lo)/(hi-lo);
+ const value=(n,r)=>n+' '+num(r,k===5?1:2)+' '+unit;
+ const label=$('plotlabel'),title=document.createElement('b'),other=document.createElement('em');
+ title.textContent=value(pair?'Vorn':A().name,a[k]);
+ other.textContent=value(pair?'Hinten':B().name,pair?a[z]:b[z]);
+ label.replaceChildren(title,'   /   ',other);
  c.font='10px monospace';c.textAlign='right';c.lineWidth=1;
- for(let n=0;n<3;n++){let z=lo+range*n/2;c.fillStyle='#666c68';c.fillText(num(z,channel===7?1:0)+channels.find(q=>q[0]===channel)[2],40,y(z)+3);c.beginPath();c.strokeStyle='#e5e9e5';c.moveTo(45,y(z));c.lineTo(w-10,y(z));c.stroke()}
- c.textAlign='center';for(let j=0;j<=5;j++)c.fillText(num(j*tmax/5,1),x(j*tmax/5),h-4);
- function series(a,color,weak){c.beginPath();a.rows.forEach(v=>c.lineTo(x(v[0]),y(v[channel])));c.strokeStyle=color;c.lineJoin='round';c.lineWidth=weak?1.7:2.4;c.setLineDash(weak?[5,4]:[]);c.stroke();c.setLineDash([])}
- series(b,'#328780',true);series(a,'#f75126',false);
- c.beginPath();c.strokeStyle='#222';c.lineWidth=1;c.moveTo(x(t),6);c.lineTo(x(t),h-17);c.stroke();
- c.beginPath();c.fillStyle='#181b1a';c.arc(x(t),y(sample(a,t)[channel]),4.5,0,Math.PI*2);c.fill();
+ for(let n=0;n<3;n++){
+  let v=lo+(hi-lo)*n/2;c.fillStyle='#555d59';c.fillText(num(v,hi-lo>15?0:1)+' '+unit,46,y(v)+3);
+  c.beginPath();c.strokeStyle='#dfe3df';c.moveTo(50,y(v));c.lineTo(w-14,y(v));c.stroke()
+ }
+ c.textAlign='center';const nt=w<400?4:5;
+ for(let j=0;j<=nt;j++)c.fillText(num(j*max/nt,station()?0:1)+(station()?'%':'s'),x(j*max/nt),h-4);
+ function series(rows,n,color,weak){
+  c.beginPath();for(const v of rows)c.lineTo(x(v[col]),y(v[n]));
+  c.strokeStyle=color;c.lineJoin='round';c.lineWidth=weak?1.7:2.4;c.setLineDash(weak?[5,4]:[]);c.stroke();c.setLineDash([])
+ }
+ const mark=A().report.mark;
+ if(mark){
+  const u=x(station()?A().report.settings.mark_at*100:mark.time);
+  c.fillStyle='#fdeaab';c.fillRect(u-3,3,6,h-21);
+  c.fillStyle='#b68711';c.beginPath();c.moveTo(u-5,1);c.lineTo(u+5,1);c.lineTo(u,8);c.fill()
+ }
+ series(p2,z,'#328780',true);series(p1,k,'#f75126',false);
+ c.beginPath();c.strokeStyle='#222';c.lineWidth=1;c.moveTo(x(a[col]),6);c.lineTo(x(a[col]),h-17);c.stroke();
+ c.beginPath();c.fillStyle='#181b1a';c.arc(x(a[col]),y(a[k]),4.5,0,Math.PI*2);c.fill()
 }
 function draw(){
- const a=sample(A(),t),b=sample(B(),t),rep=A().report;
+ const a=sample(A(),t),b=station()?sample(B(),a[15],15):sample(B(),t),rep=A().report;
  $('speed').textContent=num(a[5],0);$('bar').style.width=Math.min(100,a[5]/rep.settings.speed_kmh*100)+'%';
- for(const [id,k,u] of [['lat',7,' g'],['long',6,' g'],['steer',8,'°'],['roll',9,'°'],['gap',13,' m']]) $(id).textContent=num(a[k],2)+u;
- $('grip').textContent=num(100*a[11],0)+' %';$('pos').textContent=num(a[12],1)+' m  /  Z '+num(a[3],1)+' m';
- $('frame').textContent='F '+String(Math.round(t*rep.fps)+1).padStart(4,'0')+'  ·  24 fps';
+ $('ghost').textContent='Δ '+signed(a[5]-b[5],1);
+ for(const [id,k,u] of [['lat',7,' g'],['long',6,' g'],['steer',8,'°'],['roll',9,'°'],['gap',13,' m'],['offset',14,' m']])
+  $(id).textContent=(k===14?signed(a[k]):num(a[k],2))+u;
+ if(rep.settings.tires){
+  for(const [name,n] of [['front',20],['rear',21]]){
+   $(name+'bar').style.width=Math.min(100,a[n])+'%';
+   $(name).textContent=num(a[n],0)+' %';$(name+'slip').textContent=signed(a[n+2],1)+'°'
+  }
+ }
+ $('grip').textContent=num(100*a[11],0)+' %';$('pos').textContent=num(a[12],1)+' m  /  '+num(a[15],1)+' %';
+ $('frame').textContent=frameLabel(t,rep)+'  ·  '+rep.fps+' fps';
  $('time').innerHTML=num(t,2)+' <span>/ '+num(rep.duration,2)+' s</span>';$('scrub').value=t/rep.duration;
- $('follow').textContent=near?'Übersicht −':'Nahansicht ＋';$('play').textContent=playing?'Ⅱ':'▶';map(a,b);chart();
+ $('follow').textContent=near?'Übersicht −':'Nahansicht ＋';$('play').textContent=playing?'Ⅱ':'▶';
+ map(a,b);chart(a,b)
 }
 function seek(z){playing=false;t=Math.min(A().report.duration,Math.max(0,z));draw()}
 $('scrub').oninput=e=>seek(e.target.value*A().report.duration);
+$('reference').onchange=e=>choose(index,mode,Number(e.target.value));
+$('sync').onchange=()=>choose(index,mode,reference);
 $('follow').onclick=()=>{near=!near;draw()};
 $('play').onclick=()=>{playing=!playing;if(t>=A().report.duration)t=0;last=performance.now();draw()};
-function tick(now){if(playing){t=Math.min(A().report.duration,t+Math.max(0,now-last)*Number($('scale').value)/1000);last=now;if(t>=A().report.duration)playing=false;draw()}requestAnimationFrame(tick)}
-function graphSeek(e){const {left,width}=$('plot').getBoundingClientRect();seek((e.clientX-left-45)/(width-55)*Math.max(A().report.duration,B().report.duration))}
-$('plot').onpointerdown=e=>{$('plot').setPointerCapture(e.pointerId);graphSeek(e)};$('plot').onpointermove=e=>{if($('plot').hasPointerCapture(e.pointerId))graphSeek(e)};
-$('csv').onclick=()=>{const file=new Blob(['time_s,x_m,y_m,z_m,yaw_rad,speed_kmh,ax_g,ay_g,front_steer_deg,body_roll_deg,body_pitch_deg,utilization,distance_m,clearance_m\n'+A().rows.map(r=>r.join(',')).join('\n')],{type:'text/csv'}); const a=document.createElement('a');a.href=URL.createObjectURL(file);a.download='HILO-'+A().report.run_id+'.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)};
-window.onkeydown=e=>{if(e.target.closest('button,input,select'))return;if(e.key===' '){e.preventDefault();$('play').click()}if(e.key==='ArrowRight')seek(t+1/24);if(e.key==='ArrowLeft')seek(t-1/24)};
+function step(dir){
+ const hz=A().report.fps, origin=A().report.start_frame??1, frame=t*hz+origin;
+ seek(((dir>0?Math.floor(frame+.00001)+1:Math.ceil(frame-.00001)-1)-origin)/hz)
+}
+$('prev').onclick=()=>step(-1);$('next').onclick=()=>step(1);
+function tick(now){
+ if(playing){t=Math.min(A().report.duration,t+Math.max(0,now-last)*Number($('scale').value)/1000);
+ last=now;if(t>=A().report.duration)playing=false;draw()}
+ requestAnimationFrame(tick)
+}
+function graphSeek(e){
+ const {left,width}=$('plot').getBoundingClientRect(),at=(e.clientX-left-50)/(width-64)*extent();
+ seek(station()?sample(A(),at,15)[0]:at)
+}
+$('plot').onpointerdown=e=>{$('plot').setPointerCapture(e.pointerId);graphSeek(e)};
+$('plot').onpointermove=e=>{if($('plot').hasPointerCapture(e.pointerId))graphSeek(e)};
+$('csv').onclick=()=>{
+ const file=new Blob([A().columns.join(',')+'\n'+A().rows.map(r=>r.join(',')).join('\n')],{type:'text/csv'});
+ const a=document.createElement('a');a.href=URL.createObjectURL(file);a.download='HILO-'+A().report.run_id+'.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)
+};
+window.onkeydown=e=>{
+ if(e.target.closest('input,select')||e.ctrlKey||e.altKey||e.metaKey)return;
+ if(e.key===' '&&!e.target.closest('button')){e.preventDefault();$('play').click()}
+ if(e.key==='ArrowRight')step(1);if(e.key==='ArrowLeft')step(-1);
+ if(e.key.toLowerCase()==='m'&&A().report.mark)$('cue').click()
+};
 if(data.length){choose(0,0);window.onresize=draw;requestAnimationFrame(tick)}else $('title').textContent='Mit review.py erzeugen';
 </script></body></html>

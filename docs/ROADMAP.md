@@ -1,5 +1,20 @@
 # Prototype checks and priorities
 
+## 0.2.0 · Vehicle setup, marked takes and tire checks
+
+The vehicle can now be measured from four separate tires and an upright parent. A marked shot can change the line and shift the take on the timeline. The optional [tire response](TIRES.md) feeds estimated axle demand back into planning. The default unmarked kinematic mode remains available for blocking. See the [German walkthrough](SCHNELLSTART.md).
+
+| Check | Result and scope |
+| --- | --- |
+| Python / NumPy | 47 passing unit and integration tests. Regression cases include steering on a speed-limited straight, a 240 fps bake, an unsafe low-fps interpolation chord, and a cursor exactly on the circuit seam. |
+| Seeded stress suite | 1,000 mixed-mode runs and 1,000 race runs with tire response and an exact random mark. Both runs use the same family of 800 open and 200 closed synthetic roads. No warnings in these tests. |
+| Blender 4.3.2 on Linux | Clean ZIP install and removal, six bake scenarios, imported geometry, four forward axes, mirrored meshes, caliper behavior, per-object materials, unit scaling, save/reload and CSV export. |
+| Camera timing | Two marks were hit at frames 143 and 223 on a transformed, banked road at 24/1.001 fps. Keys and CSV survived reopening. Separate 0.5× and 2× scene time mappings hit frame 119. |
+| Mesh checks | Automatically rigged example in the inspection test, 1,160 sampled wheel contacts, no misses, largest absolute gap below 1.6 mm. Deliberate surface height errors of +36 and −20 mm were found with the expected signs. The panel test uses rays. |
+| Independent proxy check | Signed nearest-triangle distances over 1,072 wheel samples, maximum absolute gap below 1.51 mm and minimum low-body clearance above 29 mm on the unmodified synthetic downhill demo. |
+
+The two contact checks use different measurements. The panel samples lower tread vertices along the suspension axis. The standalone script finds the nearest asphalt triangle at low wheel and body vertices. Both check sampled poses on a static mesh. Their results describe only these fixtures.
+
 ## 0.1.0 · Offline motion for paved roads
 
 This release turns a centerline or an ordered quad strip into a repeatable Blender take. The renderer consumes keyframes. A new camera or a different render sample count cannot change the car's line. Changing the scene FPS after baking requires a new bake to preserve timing.
@@ -16,8 +31,8 @@ The contact test checks a proxy against triangles on the generated preview road 
 ## Next experiments in priority order
 
 1. **Test Blender 5.x on macOS.** Exercise the Action slots, enable and remove the ZIP, reopen a saved take and compare keyed wheel transforms with the embedded CSV. Verify an existing production rig before making a compatibility claim.
-2. **Fit a real rig and measured road.** Map local wheel axes and pivot offsets explicitly. Compare all four tire shoulders with the original render mesh, then add a swept tire envelope for raised and serrated curbs. Keep the current contact check as a baseline.
-3. **Move from planned motion to feedback.** Add a forward-integrated bicycle model with identified axle parameters, steering and throttle controllers. Measure deviations after a steering perturbation, combined braking and a change of grip. Preserve the deterministic path model for shot blocking.
+2. **Test production hierarchies.** Exercise more rim, caliper and tire naming conventions and visualise the four detected pivots before baking. Extend the new static contact inspector to a swept tire envelope for raised and serrated curbs. Keep the current contact check as a baseline.
+3. **Test forward dynamics against the new inverse model.** Add a forward-integrated bicycle model with identified axle parameters, steering and throttle controllers. Measure deviations after a steering perturbation, combined braking and a change of grip. Preserve the deterministic path model for shot blocking.
 4. **Calibrate on held-out traces.** Import real and simulator telemetry separately. Compare speed, brake location, lateral acceleration, yaw and steering by distance. Report residuals and parameter provenance for each car and surface. Reserve validation laps before tuning.
 5. **Evaluate optional backends.** Benchmark a separate Chrono process against the same braking, skidpad and bump inputs. Require repeatable trajectories, stable wheel transforms and a documented platform matrix. Add mixed surfaces, jumps or drift only when the tire and contact assumptions support them.
 

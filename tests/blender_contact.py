@@ -47,7 +47,8 @@ def measure(scene, take):
 
     samples = []
     end = take['hilo_end']
-    frames = [*range(take['hilo_start'], math.ceil(end)), end]
+    start = take['hilo_start']
+    frames = sorted({start, *range(math.ceil(start), math.ceil(end)), end})
     for f in frames:
         scene.frame_set(math.floor(f),subframe=f%1.)
         row = []

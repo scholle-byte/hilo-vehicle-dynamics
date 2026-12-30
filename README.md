@@ -1,13 +1,15 @@
 # HILO Vehicle Dynamics
 
-Generate an editable vehicle shot in Blender. Choose a road, a car and a line, then bake motion, wheel articulation and telemetry into a new take. **0.1.0 is a CGI prototype** for continuous paved surfaces. The profiles are generic and the vehicle is constrained to its planned path.
+Generate an editable vehicle shot in Blender. Choose a road, a car and a line, then bake motion, wheel articulation and telemetry into a new take. **0.2.0 is a CGI prototype** for continuous paved surfaces. The profiles are generic and the vehicle is constrained to its planned path.
+
+[Deutscher Schnellstart mit eigenem Fahrzeug und Kameramarke](docs/SCHNELLSTART.md)
 
 ## First drive
 
-1. Build the installer with `python build_addon.py` from the repository root. This step only needs Python. Use the resulting **HILO-Vehicle-Dynamics-0.1.0.zip** directly if you already have it. The entire GitHub source archive has a different structure.
+1. Build the installer with `python build_addon.py` from the repository root. This step only needs Python. Use the resulting **HILO-Vehicle-Dynamics-0.2.0.zip** directly if you already have it. The entire GitHub source archive has a different structure.
 2. In Blender, open Preferences → Add-ons → Install from Disk, select the ZIP and enable **HILO Vehicle Dynamics**. This is a legacy add-on.
-3. In Object Mode, open the 3D Viewport sidebar with **N**, then select **HILO**. Leave **Downhill S**, **Race**, **GT** and **Animated proxy** selected. Click **Generate Drive**, then **Set range** and **Select rig**. Frame the selection with Numpad Period and press Space.
-4. Use **Shot cues** to inspect peak braking, peak lateral load and minimum speed. Change the line to **Center** to bake a reference. Hide the previous collection when comparing overlapping takes.
+3. In Object Mode, open the 3D Viewport sidebar with **N**, then select **HILO**. Click the **Race** preset and leave **Downhill S** and **Animated proxy** selected. Choose **Bake & frame** and press Space. The original **Generate Drive** action still leaves your timeline and viewport unchanged.
+4. Use **Shot cues** to inspect peak braking, peak lateral load and minimum speed. Change the line to **Center** to bake a reference. Use **Solo take** to isolate one take on the active view layer, including its renders. **Restore all** restores the saved exclusions.
 
 The add-on does not contact a server. It uses Blender's bundled Python and NumPy. Installation, bake, export and removal were exercised in Blender 4.3.2 on Linux. Support for later Action APIs is implemented but remains unverified on Blender 5.x and macOS. No third-party physics engine is required.
 
@@ -19,19 +21,34 @@ The add-on does not contact a server. It uses Blender's bundled Python and NumPy
 | Active object · Mesh | One open strip of quads. Vertices must be successive edge pairs in travel order. Width and banking come from the pairs. |
 | Animated proxy | A stylized placeholder with four articulated wheels and a sprung body. |
 | Controls only | Parent your model parts to the generated body and wheel controls. Local +X is forward, +Y left and +Z up. |
+| Auto rig • four wheels | Pin the common parent of the body and four separate round tire meshes in a straight rest pose, local +Z up. Choose forward and run **Check wheels**. Use **Wheel overrides** for ambiguous assignments. |
 | Rigid vehicle copy | A one-time auto-fitted copy of an existing mesh hierarchy. Its wheels remain fixed. |
+
+**Pin road** and **Pin car** retain both objects independently. Auto rig freezes the evaluated mesh hierarchy at the current frame. The take keeps shared material references, preserves object-linked overrides and fits axle dimensions from the source. Name calipers explicitly so they steer without spinning. The baked copy and source can both appear at render time. Park the source out of shot. A single merged mesh, dual wheels, rig deformation transfer and arbitrary initial steering are outside auto-rig scope.
 
 The route reader uses the original control structure at its world transform. Apply any required road deformation to a working copy first. Use a simple, smooth ribbon without forks or abrupt height changes. Self-crossings, traffic, collisions and curb impact are outside the model. Check alignment against your original asphalt, especially when using a low wheel camera.
 
 For a road shot, try **Coastal road → Right → SUV**, a 70 km/h cap and pace 0.48. The lane modes include the center divider in the clearance check. For a track shot, try **Closed circuit → Race**. Change **Grip** to 0.65 to study a lower-grip run. It is a scalar sensitivity test, without a weather model. Entry and exit values are speed caps on open sections. The solver can go slower when required.
 
+## Hit a camera mark
+
+Apply a preset first. **Tour**, **Chase** and **Race** set pace, grip, profile and speed limits, enable tire response and clear any camera mark. In Race line mode enable **Camera mark**, place the 3D cursor on the road and click **Use 3D cursor**. Alternatively enter centerline progress and lateral offset in metres, positive to driver left. The reference is the road point midway between axles. Use zero tolerance to require the requested offset. With a tolerance the solver can try two offsets closer to center if necessary.
+
+Enable **Hit at frame** and set a timeline frame. The planner recomputes the permitted line and braking points, then shifts the start of the take. Interior samples line up with render frames and the physical endpoints keep their fractional keys. Negative preroll is retained even when the playback range starts at frame zero. Scene time stretching is compensated at bake time. Bake again after changing FPS or time mapping.
+
+## Check the tires from a low camera
+
+After baking an animated proxy or auto rig, select a separate static **Asphalt** mesh or leave it empty to check the generated preview. **Quick check** tests up to 48 evenly spaced poses plus shot cues. **Every frame** tests integer frames and physical endpoints up to 2,000 instants. Click the worst discrepancy to inspect the wheel. Positive millimetres mean floating. A warning appears above 5 mm absolute error or if a wheel has no valid hit. Recheck after edits.
+
+The check casts rays along the local suspension axes against the road evaluated at the current frame. It samples up to 256 low tread vertices per wheel, within ±0.5 m of the surface. It cannot certify moving roads, intervening subframes, tire deformation or a collision-free shot. It does not adjust the animation.
+
 ## How a take is built
 
 - **Geometry.** Resample the 3D centerline at approximately one metre, resolve road frames and reject collapsed sections. Estimate the lateral footprint using vehicle dimensions and heading.
-- **Line and speed.** Search up to 31 candidates, including the centerline, low-curvature offsets, a shorter inside path, apex timing changes and local refinements. Recompute the speed profile and travel time for each feasible candidate. The selected line is the quickest one found in this search. There is no global optimality guarantee.
+- **Line and speed.** Search up to 39 candidates per unmarked race search or 44 with a camera mark, including the centerline, low-curvature offsets, a shorter inside path, apex timing changes and local refinements. Recompute the speed profile and travel time for each feasible candidate. The selected line is the quickest one found in this search. There is no global optimality guarantee.
 - **Force budget.** Project gravity, grade, banking and normal acceleration into a local road frame. Sweep the speed envelope in both directions, share tire capacity between braking and cornering and smooth acceleration transitions.
 - **Animation.** Use an inverse bicycle model, dual front steering angles, individual wheel travel and rotation, damped pitch, roll and heave. Compute body response and wheel phase on a grid of at least 120 Hz before sampling the shot.
-- **Verification.** Reproject six footprint samples per exported pose. Store the conservative clearance, measured sample clearance, candidate times, run ID and cues on the take. The CSV is embedded as a Blender text block and can also be exported. A run ID fingerprints numerical inputs and package version. It is not a unique identifier for different edits of the same version.
+- **Verification.** Reproject six footprint samples at each exported pose and between consecutive keys. The optional [tire model](docs/TIRES.md) checks both axle demands and steering at 120 Hz, with up to seven planning attempts. Actual accepted pace, cap and margin are in the take’s tire checks. Store the conservative clearance, measured sample clearance, candidate times, run ID and cues on the take. The CSV is embedded as a Blender text block and can also be exported. A run ID fingerprints numerical inputs and package version. It is not a unique identifier for different edits of the same version.
 
 ## Reproduce the checks
 
@@ -40,14 +57,19 @@ For standalone use, install NumPy in Python 3.11 or newer. The test scripts use 
 ```sh
 python -m unittest discover -s tests -v
 python tests/stress.py
+python tests/stress.py --tires --count 1000
 python examples/review.py
 python build_addon.py
-blender -b --factory-startup --python-exit-code 1 -P tests/blender_smoke.py -- HILO-Vehicle-Dynamics-0.1.0.zip
+blender -b --factory-startup --python-exit-code 1 -P tests/blender_smoke.py -- HILO-Vehicle-Dynamics-0.2.0.zip
 blender -b --factory-startup --python-exit-code 1 -P tests/blender_contact.py
+blender -b --factory-startup --python-exit-code 1 -P tests/blender_rig.py -- HILO-Vehicle-Dynamics-0.2.0.zip
+blender -b --factory-startup --python-exit-code 1 -P tests/blender_workflow.py -- HILO-Vehicle-Dynamics-0.2.0.zip
+blender -b --factory-startup --python-exit-code 1 -P tests/blender_inspection.py -- HILO-Vehicle-Dynamics-0.2.0.zip
+blender -b --factory-startup --python-exit-code 1 -P examples/auto_rig.py -- auto.blend
 blender -b --factory-startup --python-exit-code 1 -P examples/demo.py -- drive.blend
 ```
 
-Open the generated **HILO-Review.html** offline to compare nine takes. It uses the same solver as Blender. The demo script requires a fresh output filename and creates a standalone shot with four cameras. Playback of the baked shot works without the add-on.
+Open the generated **HILO-Review.html** offline to compare marked tire and kinematic runs, line options and lane drives. It uses the same solver as Blender. The demo script requires a fresh output filename and creates a standalone shot with four cameras. Playback of the baked shot works without the add-on.
 
 ## Technical reading
 

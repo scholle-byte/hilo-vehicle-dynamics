@@ -70,12 +70,19 @@ def check_motion(road, vehicle, settings, plan, samples):
     gap = footprint(road,vehicle,settings.mode,plan,samples)
     if np.min(gap) < settings.margin-1e-4:
         raise ValueError('An animated body edge crossed the safety margin. Increase the road width.')
+    # Blender interpolates the baked Euler angles and Cartesian positions
+    # linearly. On tight bends a chord can cross the edge between valid keys.
+    mid = {k:.5*(samples[k][1:]+samples[k][:-1])
+           for k in ('xyz','distance','yaw','pitch','roll')}
+    mid_gap = float(footprint(road,vehicle,settings.mode,plan,mid).min())
+    if mid_gap < settings.margin-1e-4:
+        raise ValueError('The car cuts a corner between keys. Increase the bake frame rate.')
     t = samples['t']
     a = np.linalg.norm(np.diff(samples['xyz'],axis=0),axis=1)
     ds = np.diff(samples['distance'])
     rel = abs(a-ds)/np.maximum(ds,1.e-5)
     j = int(np.argmin(gap))
     jerk = np.diff(samples['ax'])/np.diff(t)
-    return dict(sampled_gap_m=float(gap[j]), sampled_gap_time=float(t[j]),
+    return dict(midpoint_gap_m=mid_gap,sampled_gap_m=float(gap[j]), sampled_gap_time=float(t[j]),
                 max_chord_error_fraction=float(rel.max()),
                 p99_longitudinal_jerk_m_s3=float(np.quantile(abs(jerk),.99)))

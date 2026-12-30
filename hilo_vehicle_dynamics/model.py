@@ -20,6 +20,7 @@ class Vehicle:
     pitch_gain: float
     steer_limit: float
     steer_rate: float
+    axles: tuple[tuple[float,float,float],tuple[float,float,float]] | None = None  # front/rear track, radius, width
 
 
 # Generic art-direction profiles. These are assumptions, not measured vehicle data.
@@ -52,6 +53,11 @@ class Settings:
     start_kmh: float | None = None
     end_kmh: float | None = None
     grip: float = 1.0
+    tires: bool = False
+    mark_at: float | None = None
+    mark_offset: float = 0.
+    mark_tolerance: float = .25
+    align_mark: bool = False  # Sample on the camera mark’s frame grid
 
 
 @dataclass(frozen=True)
