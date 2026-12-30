@@ -1,5 +1,14 @@
 # Prototype checks and priorities
 
+## 0.2.1 · Nested wheel assemblies · 2026-12-31
+
+On baseline `98f45f4`, four Knuckle parents made a successful bake with no spinning tires. The measured tire now always rotates. For attachments the closest recognized part label takes precedence. A steering knuckle no longer triggers the steering wheel exclusion.
+
+- `tests/blender_axles.py` on Blender 4.3.2 Linux, synthetic downhill Race take. Correct parents increased from 4/12 to 12/12 for four tires, four rim/disc meshes and four caliper parts. Checked hub-relative transforms at frames 18, 83 and 146 and verified unchanged source geometry. Across 282 sampled poses, 1,128 contacts, zero misses, range −1.790 to +1.403 mm (rounded outwards).
+- Isolated ZIP install, enable, bake and removal passed. All six Blender scripts passed, including save/reload and the independent proxy check (1,072 wheel samples, maximum absolute gap 1.502 mm rounded up).
+- 47 Python tests passed. 100 mixed drives and 100 marked tire runs (indices 0–99 each) completed without warnings. No solver changes.
+- Remaining risk: ambiguous or unnamed accessories under fixed assemblies. Inspect a real production hierarchy and make the assignment visible before baking. No macOS or Blender 5 test.
+
 ## 0.2.0 · Vehicle setup, marked takes and tire checks
 
 The vehicle can now be measured from four separate tires and an upright parent. A marked shot can change the line and shift the take on the timeline. The optional [tire response](TIRES.md) feeds estimated axle demand back into planning. The default unmarked kinematic mode remains available for blocking. See the [German walkthrough](SCHNELLSTART.md).

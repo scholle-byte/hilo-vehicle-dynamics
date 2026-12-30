@@ -1,12 +1,12 @@
 # HILO Vehicle Dynamics
 
-Generate an editable vehicle shot in Blender. Choose a road, a car and a line, then bake motion, wheel articulation and telemetry into a new take. **0.2.0 is a CGI prototype** for continuous paved surfaces. The profiles are generic and the vehicle is constrained to its planned path.
+Generate an editable vehicle shot in Blender. Choose a road, a car and a line, then bake motion, wheel articulation and telemetry into a new take. **0.2.1 is a CGI prototype** for continuous paved surfaces. The profiles are generic and the vehicle is constrained to its planned path.
 
 [Deutscher Schnellstart mit eigenem Fahrzeug und Kameramarke](docs/SCHNELLSTART.md)
 
 ## First drive
 
-1. Build the installer with `python build_addon.py` from the repository root. This step only needs Python. Use the resulting **HILO-Vehicle-Dynamics-0.2.0.zip** directly if you already have it. The entire GitHub source archive has a different structure.
+1. Build the installer with `python build_addon.py` from the repository root. This step only needs Python. Use the resulting **HILO-Vehicle-Dynamics-0.2.1.zip** directly if you already have it. The entire GitHub source archive has a different structure.
 2. In Blender, open Preferences → Add-ons → Install from Disk, select the ZIP and enable **HILO Vehicle Dynamics**. This is a legacy add-on.
 3. In Object Mode, open the 3D Viewport sidebar with **N**, then select **HILO**. Click the **Race** preset and leave **Downhill S** and **Animated proxy** selected. Choose **Bake & frame** and press Space. The original **Generate Drive** action still leaves your timeline and viewport unchanged.
 4. Use **Shot cues** to inspect peak braking, peak lateral load and minimum speed. Change the line to **Center** to bake a reference. Use **Solo take** to isolate one take on the active view layer, including its renders. **Restore all** restores the saved exclusions.
@@ -24,7 +24,7 @@ The add-on does not contact a server. It uses Blender's bundled Python and NumPy
 | Auto rig • four wheels | Pin the common parent of the body and four separate round tire meshes in a straight rest pose, local +Z up. Choose forward and run **Check wheels**. Use **Wheel overrides** for ambiguous assignments. |
 | Rigid vehicle copy | A one-time auto-fitted copy of an existing mesh hierarchy. Its wheels remain fixed. |
 
-**Pin road** and **Pin car** retain both objects independently. Auto rig freezes the evaluated mesh hierarchy at the current frame. The take keeps shared material references, preserves object-linked overrides and fits axle dimensions from the source. Name calipers explicitly so they steer without spinning. The baked copy and source can both appear at render time. Park the source out of shot. A single merged mesh, dual wheels, rig deformation transfer and arbitrary initial steering are outside auto-rig scope.
+**Pin road** and **Pin car** retain both objects independently. Auto rig freezes the evaluated mesh hierarchy at the current frame. The take keeps shared material references, preserves object-linked overrides and fits axle dimensions from the source. Name calipers explicitly so they steer without spinning. Measured tires spin even under an upright. For other nearby parts the nearest recognized name controls rotation, so name discs and rims separately from the caliper. The baked copy and source can both appear at render time. Park the source out of shot. A single merged mesh, dual wheels, rig deformation transfer and arbitrary initial steering are outside auto-rig scope.
 
 The route reader uses the original control structure at its world transform. Apply any required road deformation to a working copy first. Use a simple, smooth ribbon without forks or abrupt height changes. Self-crossings, traffic, collisions and curb impact are outside the model. Check alignment against your original asphalt, especially when using a low wheel camera.
 
@@ -60,11 +60,12 @@ python tests/stress.py
 python tests/stress.py --tires --count 1000
 python examples/review.py
 python build_addon.py
-blender -b --factory-startup --python-exit-code 1 -P tests/blender_smoke.py -- HILO-Vehicle-Dynamics-0.2.0.zip
+blender -b --factory-startup --python-exit-code 1 -P tests/blender_smoke.py -- HILO-Vehicle-Dynamics-0.2.1.zip
 blender -b --factory-startup --python-exit-code 1 -P tests/blender_contact.py
-blender -b --factory-startup --python-exit-code 1 -P tests/blender_rig.py -- HILO-Vehicle-Dynamics-0.2.0.zip
-blender -b --factory-startup --python-exit-code 1 -P tests/blender_workflow.py -- HILO-Vehicle-Dynamics-0.2.0.zip
-blender -b --factory-startup --python-exit-code 1 -P tests/blender_inspection.py -- HILO-Vehicle-Dynamics-0.2.0.zip
+blender -b --factory-startup --python-exit-code 1 -P tests/blender_rig.py -- HILO-Vehicle-Dynamics-0.2.1.zip
+blender -b --factory-startup --python-exit-code 1 -P tests/blender_axles.py -- HILO-Vehicle-Dynamics-0.2.1.zip
+blender -b --factory-startup --python-exit-code 1 -P tests/blender_workflow.py -- HILO-Vehicle-Dynamics-0.2.1.zip
+blender -b --factory-startup --python-exit-code 1 -P tests/blender_inspection.py -- HILO-Vehicle-Dynamics-0.2.1.zip
 blender -b --factory-startup --python-exit-code 1 -P examples/auto_rig.py -- auto.blend
 blender -b --factory-startup --python-exit-code 1 -P examples/demo.py -- drive.blend
 ```

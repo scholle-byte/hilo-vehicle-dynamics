@@ -16,9 +16,10 @@ from .model import PROFILES, Vehicle
 
 CORNERS = ('FL','FR','RL','RR')
 _TIRE = re.compile(r't[iy]re|reifen|pneu|rubber')
-_WHEEL = re.compile(r'wheel|felge|spoke|speiche|rad\b|\brim|hubcap|lugnut|nabe|brake|bremse|caliper|sattel|rotor')
-_FIXED = re.compile(r'caliper|sattel|bracket|upright|knuckle')
-_BODY = re.compile(r'wheel.?arch|radlauf|fender|steering|lenkrad|wheel.?well|wheel.?house')
+_SPIN = re.compile(r'wheel|felge|spoke|speiche|(?<![a-z])rim|hubcap|lugnut|rotor|disc|disk|bremsscheibe|radschraube')
+_HUB = re.compile(r'caliper|sattel|upright|knuckle|achsschenkel|radträger|radtraeger')
+_WHEEL = re.compile(r'rad\b|nabe|brake|bremse')
+_BODY = re.compile(r'wheel.?arch|radlauf|fender|steering(?![ ._-]*knuckle)|lenkrad|wheel.?well|wheel.?house')
 
 
 @dataclass
@@ -28,7 +29,21 @@ class _Part:
     lo: np.ndarray
     hi: np.ndarray
     radius: float
-    label: str
+    tags: tuple
+
+    @property
+    def label(self):
+        return ' '.join(self.tags)
+
+    def fixed_to_hub(self):
+        # Names run from mesh to root. A named disc under an upright spins,
+        # while an anonymous mesh under a caliper stays on the steering hub.
+        for tag in self.tags:
+            if _HUB.search(tag) or 'bracket' in tag:
+                return True
+            if _TIRE.search(tag) or _SPIN.search(tag):
+                return False
+        return False
 
     @property
     def center(self):
@@ -120,7 +135,7 @@ def _read(context, opt):
         while par and par != owner and src != owner:
             tags.append(par.name)
             par = par.parent
-        parts.append(_Part(src,transform,lo,hi,_radius(xyz,lo,hi),' '.join(tags).lower()))
+        parts.append(_Part(src,transform,lo,hi,_radius(xyz,lo,hi),tuple(tag.lower() for tag in tags)))
     return parts,group
 
 
@@ -198,8 +213,10 @@ def _classify(parts, manual, mid):
             if not near:
                 continue
             inherited = part.obj in descendants[key]
-            known = (_TIRE.search(part.label) or _WHEEL.search(part.label) or _corner(part.label)==key)
-            if direct or inherited or (not _BODY.search(part.label) and (
+            label = part.label
+            known = (any(pattern.search(label) for pattern in (_TIRE,_SPIN,_HUB,_WHEEL))
+                     or _corner(label)==key)
+            if direct or inherited or (not _BODY.search(label) and (
                     known or (part.radius and _same_hub(a,part)))):
                 wheels[key].append(part.obj)
                 break
@@ -283,8 +300,8 @@ def duplicate(context, rig, sprung, hubs, rotors, add, allocated):
         k = wheel_ids.get(src)
         target,origin,role = sprung,rig.origin,'body_part'
         if k:
-            # CAD/imported meshes often keep the caliper name on a parent.
-            fixed = _FIXED.search(part.label) is not None
+            # Geometry wins for the measured tire, even under a knuckle.
+            fixed = src != rig.wheels[k][0] and part.fixed_to_hub()
             target = hubs[k] if fixed else rotors[k]
             origin,role = rig.centers[k],('brake_' if fixed else 'spinning_')+k
         ev = src.evaluated_get(graph)

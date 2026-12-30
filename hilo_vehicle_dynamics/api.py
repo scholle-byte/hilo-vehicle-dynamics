@@ -13,7 +13,7 @@ from .planner import plan
 from .dynamics import sample
 from .audit import check_motion
 
-VERSION = '0.2.0'
+VERSION = '0.2.1'
 
 
 def _check(road, settings, fps):
