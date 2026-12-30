@@ -1,53 +1,24 @@
-# Roadmap — HILO Vehicle Dynamics
+# Prototype checks and priorities
 
-## Milestone 0 — engineering baseline
+## 0.1.0 · Offline motion for paved roads
 
-- Select a license deliberately; document external dependencies and third-party data provenance.
-- Establish supported Blender/Python/OS matrix and a clean local development setup.
-- Define the vehicle/road scene schema, SI units, model coordinate conventions, input checks, and run metadata.
-- Add continuous tests for deterministic trajectory generation and diagnostics.
+This release turns a centerline or an ordered quad strip into a repeatable Blender take. The renderer consumes keyframes. A new camera or a different render sample count cannot change the car's line. Changing the scene FPS after baking requires a new bake to preserve timing.
 
-**Gate:** same inputs produce identical simulation samples; invalid scales/road meshes are rejected clearly.
+| Check | Result and scope |
+| --- | --- |
+| Numerical suite | 26 passing tests covering geometry, dynamics, seam continuity, caps, clearance, determinism and export. |
+| Seeded stress suite | 1,000 synthetic drives. 800 open and 200 closed. 125 race searches, 375 center runs and 250 per lane. The test includes trajectory, sampled pose, footprint, speed and force checks. |
+| Blender 4.3.2 on Linux | ZIP installation and removal plus six integration scenarios. These include curve transforms, lane driving, a cyclic course, controls, a rigid copy and failure cleanup. |
+| Default downhill demo | 1,116 wheel measurements on the generated asphalt. Worst sampled absolute tire gap under 1.5 mm. Minimum low-body clearance over 27 mm. |
 
-## Milestone 1 — installation and one simple vehicle
+The contact test checks a proxy against triangles on the generated preview road at integer frames and the last physical key. It cannot certify a third-party rig, the original source mesh or the time between frames. The lateral footprint uses nominal profile dimensions. Decorative parts of a model may protrude. Generic grip and acceleration limits have no vehicle-specific calibration.
 
-- Package a minimal Blender extension with scene inspector, a vehicle rig wizard, preview, and nondestructive bake.
-- Build the default speed planner with finite acceleration/deceleration, curvature and lane/track constraints.
-- Write CSV/JSON diagnostics and a test animation with wheel spin, suspension cues, steering and pitch/roll.
+## Next experiments in priority order
 
-**Gate:** install/uninstall without changing the source scene; no geometry penetration, animation jumps, or lane departure on a known fixture.
+1. **Test Blender 5.x on macOS.** Exercise the Action slots, enable and remove the ZIP, reopen a saved take and compare keyed wheel transforms with the embedded CSV. Verify an existing production rig before making a compatibility claim.
+2. **Fit a real rig and measured road.** Map local wheel axes and pivot offsets explicitly. Compare all four tire shoulders with the original render mesh, then add a swept tire envelope for raised and serrated curbs. Keep the current contact check as a baseline.
+3. **Move from planned motion to feedback.** Add a forward-integrated bicycle model with identified axle parameters, steering and throttle controllers. Measure deviations after a steering perturbation, combined braking and a change of grip. Preserve the deterministic path model for shot blocking.
+4. **Calibrate on held-out traces.** Import real and simulator telemetry separately. Compare speed, brake location, lateral acceleration, yaw and steering by distance. Report residuals and parameter provenance for each car and surface. Reserve validation laps before tuning.
+5. **Evaluate optional backends.** Benchmark a separate Chrono process against the same braking, skidpad and bump inputs. Require repeatable trajectories, stable wheel transforms and a documented platform matrix. Add mixed surfaces, jumps or drift only when the tire and contact assumptions support them.
 
-## Milestone 2 — physics-informed closed-loop driving
-
-- Couple a dynamic bicycle / four-wheel model to longitudinal and lateral controllers.
-- Implement combined tire-force limits, axle loads, brake and powertrain profiles, and robust low-speed behavior.
-- Add proper 3D surface queries, road camber/grade, tire contact and curb response.
-- Compare frames, slip angles, speed, yaw, steering, and wheel contact against reference traces.
-
-**Gate:** dry/wet, mass, tire grip, drivetrain, and setup changes cause physically consistent differences, without control oscillation.
-
-## Milestone 3 — engine feasibility gate
-
-- Test Project Chrono as a separately executed backend using a pinned environment, on the user's actual Blender 5.3/macOS hardware.
-- Test supported Python, macOS architecture, tire/terrain/driver models, numerical stability, determinism and data exchange.
-- Compare against the default solver on standardized straight-line, braking, skidpad, slalom and bump tests.
-
-**Gate:** documented working integration and repeatable results; otherwise retain optional/backend-neutral architecture.
-
-## Milestone 4 — production scenarios
-
-- **Street:** road lane following, speed limits, sight distance, traffic interactions, comfort.
-- **GT3:** racing line, banking, curbs, brake/throttle management, calibrated telemetry comparisons.
-- **Rally:** mixed surface grip, realistic suspension travel, airborne states and landing contact.
-- **Utility:** SUV, van and heavy vehicle presets based on distinct models; unsupported classes explicitly flagged.
-
-**Gate:** approved regression scenes for each class; no claim of model accuracy without corresponding identification data.
-
-## Milestone 5 — release quality
-
-- Installer, UI/UX tests, API and file-format versioning, crash-safe backup, example scenes, CI, release packaging and clear error handling.
-- Public user documentation, versioned parameter sets, provenance, benchmarks and known limitations.
-
-## Current evidence / blockers
-
-The project currently provides specifications, not runnable code. The referenced Laguna Seca file could not be inspected with the older available Blender binary; a target-machine test is required. PyChrono was not installed in the original research environment, and the macOS binary/dependency compatibility is unknown. A reproducible fixture for the reported successful SUV drive must still be collected.
+This project currently has no calibrated tire-slip model, aerodynamic map, collision solver or autonomous traffic system. No license has been selected.

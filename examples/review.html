@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HILO · Line Lab</title>
+<style>
+*{box-sizing:border-box}body{margin:0 auto;background:#eeeee9;color:#171a1a;font:15px Arial,Helvetica,sans-serif;max-width:1530px;padding:0 clamp(16px,4vw,82px);font-variant-numeric:tabular-nums}button,select{cursor:pointer;border:none;background:none;color:inherit;padding:0;font:inherit;transition:.18s}button:hover,select:hover{opacity:.72}button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid #009aac;outline-offset:3px}.mono,small,.label{font:11px/1.35 'SFMono-Regular',Consolas,monospace;text-transform:uppercase;letter-spacing:1px}
+header,.flex,.bar,nav,footer,.metric{display:flex;align-items:center;justify-content:space-between;gap:12px}header{height:65px;border-bottom:1px solid #c7cac5}#logo{display:flex;align-items:center;gap:18px}#logo b{font:bold italic 29px/1 Arial;letter-spacing:-2px}#logo em{color:#fa5029}nav{gap:4px}nav button{padding:9px 14px;border-radius:5px;font-weight:bold;font-size:13px}nav .on{background:#1d2121;color:#fff}
+h1{font-size:clamp(34px,4.2vw,68px);line-height:1;margin:7px 0 0;letter-spacing:-.055em}#intro{margin:26px 0 23px;align-items:end}#intro small{color:#646866}
+#compare{display:flex;gap:7px}#compare button{border:1px solid #b5b8b5;padding:10px 15px;border-radius:7px;text-align:left;min-width:123px}#compare button strong{font-size:23px;letter-spacing:-.05em;display:block;margin-top:3px}#compare button span{font-size:13px}#compare .on{background:#ff5429;color:#160f09;border-color:#ff5429}
+main{background:#171b1c;border-radius:12px;display:grid;grid-template-columns:1fr 285px;color:#fafaf7;overflow:hidden}#stage{position:relative;min-width:0;min-height:360px;background:#1a1e20}canvas{display:block;width:100%;height:100%}#map{position:absolute;inset:0}.overlay{position:absolute;left:20px;right:20px;font-size:12px;pointer-events:none}.overlay *{pointer-events:auto}.overlay.top{top:18px}.overlay.bottom{bottom:16px;color:#bac2c2}.badges{display:flex;gap:14px;align-items:center}.badges span:before{content:'';display:inline-block;width:17px;border-top:3px solid #ff6439;margin-right:6px;vertical-align:middle}#ref:before{border-top:2px dashed #86ece1}#follow{border:1px solid #565c60;background:#282c2f;padding:8px 11px;border-radius:5px;font-weight:600}.track{padding:22px;border-left:1px solid #383d3d}.track small,.metric span{color:#b0bab9}.metric{border-top:1px solid #383d3d;padding:10px 0;font-size:14px}.metric b{font-weight:500}.speed{font-size:63px;font-weight:600;letter-spacing:-.065em;line-height:1;margin:6px 0 14px}.speed i{font:normal 16px Arial;letter-spacing:0;color:#979f9f}.gauge{height:5px;background:#424645;border-radius:3px;overflow:hidden;margin-bottom:19px}.gauge div{height:100%;background:#ff6137}#grip{color:#ff774e}#stats{margin-top:5px}
+.bar{margin:13px 0 10px}.bar .flex{gap:8px}#play{background:#161b1b;color:white;display:grid;place-items:center;min-width:41px;height:41px;border-radius:100%}#scale{padding:5px;border-radius:4px;font-size:14px}.time{font-size:14px;font-weight:600;min-width:85px}.time span{color:#686e6a}input[type=range]{accent-color:#f75224;min-width:65px;flex:1;cursor:pointer}#jump{display:flex;flex-wrap:wrap;gap:6px}#jump button,#csv{background:#e2e3de;padding:8px 10px;border-radius:5px;font-size:12px}#csv{background:none;border:1px solid #c5c7c3}
+#graph{background:#fff;border-radius:9px;overflow:hidden;padding:15px 20px 10px}#plot{height:126px;cursor:crosshair;touch-action:none}#caption{font-size:14px;color:#555d59;margin:12px 0;line-height:1.55}.switch{display:flex;gap:17px;font-size:13px}.switch .on{font-weight:700;color:#d34319;text-decoration:underline;text-underline-offset:5px}footer{padding:12px 0 20px;color:#555d59;border-top:1px solid #c7cac5;font-size:12px;line-height:1.5}
+@media(max-width:970px){main{grid-template-columns:1fr 235px}.track{padding:17px}#intro{flex-wrap:wrap}#compare button{min-width:105px}h1{font-size:40px}.bar{flex-wrap:wrap}#jump{order:5;width:100%}#logo small{display:none}}
+@media(max-width:720px){header{height:auto;align-items:start;gap:9px;padding:15px 0;flex-direction:column}#logo small{display:block}nav{width:100%;justify-content:start}nav button{font-size:12px;padding:7px 8px}#intro{margin:17px 0 13px}#compare{width:100%;gap:5px}#compare button{flex:1;min-width:0;padding:8px}#compare button strong{font-size:20px}#compare button span{font-size:12px}h1{font-size:clamp(30px,8vw,40px)}main{display:block}#stage{min-height:280px}.track{border:none;display:grid;grid-template-columns:1fr 1.4fr;align-items:center;gap:4px 14px;padding:10px 14px}.speed{font-size:46px}.metric{padding:6px 0;font-size:12px}.overlay{left:10px;right:10px}.overlay.top{top:10px}.badges{gap:8px;font-size:11px}.badges span:before{width:10px}.mono,small{font-size:10px}#graph{padding:13px 10px 4px}#graph small{display:none}.switch{gap:12px;font-size:12px}#plot{height:115px}#jump button{font-size:11px}footer{flex-wrap:wrap}#scale{width:52px}#csv{font-size:11px}#play{min-width:34px;height:34px}.bar{gap:5px}.time{font-size:12px;min-width:70px}}
+</style></head>
+<body>
+<header><div id="logo"><b>HILO<em>.</em></b><small>Line Lab &nbsp; / &nbsp; 01</small></div><nav id="tracks" aria-label="Strecken"></nav></header>
+<section class="flex" id="intro"><div><small id="sub"></small><h1 id="title"></h1></div><div id="compare"></div></section>
+<main><div id="stage"><canvas id="map" aria-label="Fahrbahn und Positionen der zwei Fahrzeuge"></canvas>
+<div class="overlay top flex"><div class="badges"><span id="active"></span><span id="ref"></span></div><button id="follow">Nahansicht ＋</button></div>
+<div class="overlay bottom flex mono"><div id="pos"></div><div id="frame"></div></div></div>
+<div class="track"><div><small>Tempo</small><div class="speed"><span id="speed"></span> <i>km/h</i></div><div class="gauge"><div id="bar"></div></div>
+<div class="metric"><span>Grip genutzt</span><b id="grip"></b></div></div>
+<div id="stats"><div class="metric"><span>Quer</span><b id="lat"></b></div><div class="metric"><span>Längs</span><b id="long"></b></div><div class="metric"><span>Lenkwinkel</span><b id="steer"></b></div><div class="metric"><span>Wanken</span><b id="roll"></b></div><div class="metric"><span>Randreserve</span><b id="gap"></b></div></div></div>
+</main>
+<div class="bar"><button id="play" aria-label="Start oder Pause">▶</button><select id="scale" aria-label="Abspielgeschwindigkeit"><option value=".25">¼×</option><option value=".5">½×</option><option selected value="1">1×</option><option value="2">2×</option><option value="4">4×</option></select>
+<input type="range" min="0" max="1" step=".0001" value=".4" id="scrub" aria-label="Abspielposition">
+<div class="time" id="time"></div><div id="jump"></div></div>
+<section id="graph"><div class="flex"><div class="switch" id="channel"></div><small>ZEIT IN SEKUNDEN</small><button id="csv">Daten ↓</button></div><canvas id="plot" aria-label="Messkurven über die Zeit, klicken zum Springen"></canvas></section>
+<p id="caption"></p>
+<footer><span>Vorschau mit generischen Fahrzeugwerten. Beide Fahrzeuge starten bei 0 s. Der Vergleich hält nach der Zieldurchfahrt an.</span><span class="mono" id="run"></span></footer>
+<script>
+const data=/*DATA*/[], $=id=>document.getElementById(id),num=(v,d=1)=>v.toFixed(d).replace('.',',');
+let index=0,mode=0,channel=5,near=false,t=0,playing=false,last=0;
+const A=()=>data[index].takes[mode], B=()=>data[index].takes[mode===0?1:0];
+function buttons(id,names,current,handler){$(id).replaceChildren(...names.map((name,i)=>{const b=document.createElement('button');b.textContent=name;b.onclick=()=>handler(i);b.classList.toggle('on',i===current);b.setAttribute('aria-pressed',String(i===current));return b}))}
+function choose(i,m){
+ const same=i===index, prev=t;index=i;mode=m;const d=data[i], a=A(),b=B(),rep=a.report;
+ buttons('tracks',data.map(r=>r.title),i,j=>{t=0;near=false;choose(j,0)});
+ buttons('compare',d.takes.map(r=>r.name),m,j=>choose(index,j));
+ Array.from($('compare').children).forEach((el,k)=>{el.replaceChildren();let tag=document.createElement('span'),val=document.createElement('strong');tag.textContent=d.takes[k].name;val.textContent=num(d.takes[k].report.duration,2)+' s';el.append(tag,val)});
+ $('title').textContent=d.title;$('sub').textContent=d.subtitle+'  /  '+num(rep.distance,0)+' m';$('active').textContent=a.name;$('ref').textContent=b.name;
+ const list=[['braking','Bremsen'],['left load','Linkskurve'],['right load','Rechtskurve'],['low speed','Tiefsttempo']].map(([k,label])=>[rep.cues.find(c=>c.cue===k),label]).filter(z=>z[0]);
+ buttons('jump',list.map(x=>x[1]),-1,k=>seek(list[k][0].time));
+ const diff=rep.duration-b.report.duration;
+ $('caption').textContent=num(Math.abs(diff),2)+' s '+(diff>0?'langsamer':'schneller')+' als „'+b.name+'“. Kleinster berechneter Abstand zur Begrenzung '+num(rep.min_clearance,2)+' m bei '+num(rep.settings.margin,2)+' m Vorgabe. '+(rep.settings.grip<1?'Der Gripfaktor skaliert die Haftung des GT auf 65 %. ':'')+(rep.settings.profile==='SUV'?'Die Mittellinie zählt als Spurgrenze. ':'')+rep.warnings.join(' ');
+ $('run').textContent='Take / '+rep.run_id.slice(0,8);change(channel);
+ seek(same&&prev?Math.min(prev,rep.duration):rep.duration*(i===1?.36:.435))
+}
+function sample(r,z){const j=Math.min(r.rows.length-2,Math.floor(Math.max(z,0)*r.report.fps)),a=r.rows[j],b=r.rows[j+1],q=Math.min(1,Math.max(0,(z-a[0])/(b[0]-a[0])));return a.map((v,k)=>v+q*(b[k]-v))}
+function ctx(id){const el=$(id),w=el.clientWidth,h=el.clientHeight,r=Math.min(devicePixelRatio||1,2),c=el.getContext('2d');if(el.width!==Math.round(w*r)||el.height!==Math.round(h*r)){el.width=Math.round(w*r);el.height=Math.round(h*r)}c.setTransform(r,0,0,r,0,0);c.clearRect(0,0,w,h);return [c,w,h]}
+function map(a,b){
+ const [c,w,h]=ctx('map'), d=data[index], coords=[...d.left,...d.right],x=coords.map(p=>p[0]),y=coords.map(p=>p[1]),dx=Math.max(...x)-Math.min(...x),dy=Math.max(...y)-Math.min(...y),cx=near?a[1]:Math.min(...x)+dx/2,cy=near?a[2]:Math.min(...y)+dy/2;
+ const k=near?Math.min(w/55,h/48):Math.min((w-52)/dx,(h-100)/dy),pt=p=>[(p[0]-cx)*k+w/2,h/2-(p[1]-cy)*k];
+ c.save();c.lineWidth=.6;c.strokeStyle='#282d30';const step=near?5:k<1?100:20;
+ for(let i=pt([0,0])[0]%(step*k);i<w;i+=step*k){c.beginPath();c.moveTo(i,0);c.lineTo(i,h);c.stroke()}
+ for(let j=pt([0,0])[1]%(step*k);j<h;j+=step*k){c.beginPath();c.moveTo(0,j);c.lineTo(w,j);c.stroke()}
+ function path(line,color,width,dash=[]){c.beginPath();line.forEach(p=>c.lineTo(...pt(p)));if(d.closed)c.closePath();c.setLineDash(dash);c.strokeStyle=color;c.lineWidth=width;c.stroke();c.setLineDash([])}
+ const left=d.left,right=d.right;c.lineJoin='round';c.beginPath();
+ for(let i=0;i<left.length-1+Number(d.closed);i++){let j=(i+1)%left.length;c.moveTo(...pt(left[i]));c.lineTo(...pt(left[j]));c.lineTo(...pt(right[j]));c.lineTo(...pt(right[i]));c.closePath()}c.fillStyle='#41474a';c.fill();
+ path(left,'#a9afaa',1.2);path(right,'#a9afaa',1.2);
+ if(A().report.settings.profile==='GT'){for(const side of [left,right]){path(side,'#caccc6',Math.max(1.1,k*.46));path(side,'#d24a34',Math.max(1.1,k*.46),[Math.max(2.5,k*2.7),Math.max(2.5,k*2.7)])}}
+ else path(d.center,'#bfc4c1',1,[4*k,6*k]);
+ path(B().line,'#86ece1',2,[5,5]);path(A().line,'#ff6033',2.7);
+ function car(s,color,ghost){c.save();c.translate(...pt(s.slice(1,3)));c.rotate(-s[4]);let size=Math.max(ghost?14:20,k*4.7);c.scale(size/24,size/24);if(ghost)c.globalAlpha=.78;
+ c.fillStyle='#101213';c.fillRect(-13,-6.4,26,12.8);c.fillStyle=color;c.beginPath();c.roundRect(-12,-5.5,24,11,2);c.fill();c.fillStyle='#1f2c30';c.fillRect(2,-4.5,4,9);c.fillRect(-7,-4.5,3,9);c.fillStyle='#ffffff';c.fillRect(9,-4,2,2);c.fillRect(9,2,2,2);c.restore()}
+ car(b,'#86ece1',true);car(a,'#ff6132',false);c.restore();
+}
+const channels=[[5,'Tempo','km/h'],[7,'Querlast','g'],[8,'Lenkung','°'],[3,'Höhe','m']];
+function change(j){channel=j;buttons('channel',channels.map(v=>v[1]),channels.findIndex(v=>v[0]===j),z=>{change(channels[z][0]);draw()})}
+function chart(){
+ const [c,w,h]=ctx('plot'), a=A(), b=B(), vals=[...a.rows,...b.rows].map(v=>v[channel]),hi=Math.max(...vals),lo=Math.min(...vals),range=Math.max(.1,hi-lo),tmax=Math.max(a.report.duration,b.report.duration),x=v=>45+(w-55)*v/tmax,y=v=>h-23-(h-38)*(v-lo)/range;
+ c.font='10px monospace';c.textAlign='right';c.lineWidth=1;
+ for(let n=0;n<3;n++){let z=lo+range*n/2;c.fillStyle='#666c68';c.fillText(num(z,channel===7?1:0)+channels.find(q=>q[0]===channel)[2],40,y(z)+3);c.beginPath();c.strokeStyle='#e5e9e5';c.moveTo(45,y(z));c.lineTo(w-10,y(z));c.stroke()}
+ c.textAlign='center';for(let j=0;j<=5;j++)c.fillText(num(j*tmax/5,1),x(j*tmax/5),h-4);
+ function series(a,color,weak){c.beginPath();a.rows.forEach(v=>c.lineTo(x(v[0]),y(v[channel])));c.strokeStyle=color;c.lineJoin='round';c.lineWidth=weak?1.7:2.4;c.setLineDash(weak?[5,4]:[]);c.stroke();c.setLineDash([])}
+ series(b,'#328780',true);series(a,'#f75126',false);
+ c.beginPath();c.strokeStyle='#222';c.lineWidth=1;c.moveTo(x(t),6);c.lineTo(x(t),h-17);c.stroke();
+ c.beginPath();c.fillStyle='#181b1a';c.arc(x(t),y(sample(a,t)[channel]),4.5,0,Math.PI*2);c.fill();
+}
+function draw(){
+ const a=sample(A(),t),b=sample(B(),t),rep=A().report;
+ $('speed').textContent=num(a[5],0);$('bar').style.width=Math.min(100,a[5]/rep.settings.speed_kmh*100)+'%';
+ for(const [id,k,u] of [['lat',7,' g'],['long',6,' g'],['steer',8,'°'],['roll',9,'°'],['gap',13,' m']]) $(id).textContent=num(a[k],2)+u;
+ $('grip').textContent=num(100*a[11],0)+' %';$('pos').textContent=num(a[12],1)+' m  /  Z '+num(a[3],1)+' m';
+ $('frame').textContent='F '+String(Math.round(t*rep.fps)+1).padStart(4,'0')+'  ·  24 fps';
+ $('time').innerHTML=num(t,2)+' <span>/ '+num(rep.duration,2)+' s</span>';$('scrub').value=t/rep.duration;
+ $('follow').textContent=near?'Übersicht −':'Nahansicht ＋';$('play').textContent=playing?'Ⅱ':'▶';map(a,b);chart();
+}
+function seek(z){playing=false;t=Math.min(A().report.duration,Math.max(0,z));draw()}
+$('scrub').oninput=e=>seek(e.target.value*A().report.duration);
+$('follow').onclick=()=>{near=!near;draw()};
+$('play').onclick=()=>{playing=!playing;if(t>=A().report.duration)t=0;last=performance.now();draw()};
+function tick(now){if(playing){t=Math.min(A().report.duration,t+Math.max(0,now-last)*Number($('scale').value)/1000);last=now;if(t>=A().report.duration)playing=false;draw()}requestAnimationFrame(tick)}
+function graphSeek(e){const {left,width}=$('plot').getBoundingClientRect();seek((e.clientX-left-45)/(width-55)*Math.max(A().report.duration,B().report.duration))}
+$('plot').onpointerdown=e=>{$('plot').setPointerCapture(e.pointerId);graphSeek(e)};$('plot').onpointermove=e=>{if($('plot').hasPointerCapture(e.pointerId))graphSeek(e)};
+$('csv').onclick=()=>{const file=new Blob(['time_s,x_m,y_m,z_m,yaw_rad,speed_kmh,ax_g,ay_g,front_steer_deg,body_roll_deg,body_pitch_deg,utilization,distance_m,clearance_m\n'+A().rows.map(r=>r.join(',')).join('\n')],{type:'text/csv'}); const a=document.createElement('a');a.href=URL.createObjectURL(file);a.download='HILO-'+A().report.run_id+'.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)};
+window.onkeydown=e=>{if(e.target.closest('button,input,select'))return;if(e.key===' '){e.preventDefault();$('play').click()}if(e.key==='ArrowRight')seek(t+1/24);if(e.key==='ArrowLeft')seek(t-1/24)};
+if(data.length){choose(0,0);window.onresize=draw;requestAnimationFrame(tick)}else $('title').textContent='Mit review.py erzeugen';
+</script></body></html>

@@ -1,0 +1,12 @@
+__pycache__/
+*.py[cod]
+*.blend*
+*.npy
+*.npz
+*.csv
+*.zip
+*.mp4
+*.exr
+HILO-Review.html
+.DS_Store
+.venv/
