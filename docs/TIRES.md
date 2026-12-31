@@ -1,3 +1,5 @@
+> Archiv der Version 0.2. Die [Dokumentation für Version 0.3](../START.md) beschreibt die Änderungen an Fahrwerk, Reifenlast, Curbs und Geschwindigkeitsplanung.
+
 # Inverse tire response for CGI
 
 The optional tire mode changes how the car turns relative to its direction of travel. At turn-in, watch the front wheels, the angle of the sill relative to the line and the release of steering at exit. The path planner supplies a line and a speed trace. The inverse model estimates the axle demands and steering required to hold them. If a candidate exceeds the model limits, the public API can replan at a lower pace.

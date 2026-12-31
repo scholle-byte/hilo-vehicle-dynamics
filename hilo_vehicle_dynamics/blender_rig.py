@@ -69,13 +69,21 @@ def _corner_hints(label):
     """Recognize common LF, Front.Left and German VL-style corner names."""
     tokens = re.sub(r'(tyre|tire|rad|wheel|rim|felge|reifen)', ' ',label)
     tokens = set(re.findall('[a-z]+',tokens))
+    # LH/RH are also used as abbreviations for links/rechts hinten.
+    # Keep those aliases unless an explicit axle disambiguates the side.
+    axles = (('F',{'front','vorne','vorder'}),('R',{'rear','hinten','hinter','back'}))
+    if any(tokens & names for _,names in axles):
+        for side in ('l','r'):
+            if side+'h' in tokens:
+                tokens.remove(side+'h')
+                tokens.add(side)
     for k,names in zip(CORNERS,(('fl','lf','vl','lv','frontleft','leftfront'),
                                 ('fr','rf','vr','rv','frontright','rightfront'),
                                 ('rl','lr','hl','lh','rearleft','leftrear'),
                                 ('rr','hr','rh','rearright','rightrear'))):
         if tokens.intersection(names):
             yield k
-    for axle,ends in (('F',{'front','vorne'}),('R',{'rear','hinten','back'})):
+    for axle,ends in axles:
         if tokens & ends:
             for side,names in (('L',{'left','links','l'}),('R',{'right','rechts','r'})):
                 if tokens & names:
@@ -294,11 +302,14 @@ def _named_parts(owner, group):
     for ob in group:
         if ob.type != 'MESH' or ob.hide_render or ob == owner:
             continue
-        hints = set()
+        tags = []
         node = ob
         while node != owner:
-            hints.update(_corner_hints(node.name.lower()))
+            tags.append(node.name.lower())
             node = node.parent
+        # Match the same full label as _classify. Axle and side may live
+        # on different nodes, e.g. Front > Wheel Left.
+        hints = set(_corner_hints(' '.join(tags)))
         if len(hints)==1:
             labels[ob] = hints.pop()
     return labels

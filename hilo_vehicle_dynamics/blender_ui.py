@@ -80,6 +80,27 @@ class HILO_Settings(PropertyGroup):
     show_wheels: BoolProperty(name='Wheel overrides',default=False)
     tires: BoolProperty(name='Tire response',default=False,
                         description='Estimate axle loads and slip. Allow a slower pace for a feasible take')
+    local_speed: BoolProperty(name='Local speed limits', default=True,
+        description='Correct overloaded sectors first, then test the complete trajectory')
+    suspension: EnumProperty(name='Suspension',items=[
+        ('PROFILE','Four corners','Independent wheel travel and sprung mass from vehicle preset'),
+        ('CUSTOM','Custom','Specify the mass, damping, springs and downforce'),
+        ('LEGACY','Classic','Use the simple body response from 0.2')])
+    mass: FloatProperty(name='Mass (kg)',default=1330.,min=500.,max=4000.)
+    cg: FloatProperty(name='CG height (m)',default=.34,min=.1,max=1.2)
+    spring: FloatProperty(name='Rate (N/mm)',default=62.,min=12.,max=220.)
+    damping: FloatProperty(name='Damping (Ns/m)',default=3000.,min=500.,max=18000.)
+    downforce: FloatProperty(name='Aero N at 100 km/h',default=870.,min=0.,max=5000.)
+    curb_left: BoolProperty(name='Left curb',default=False)
+    curb_right: BoolProperty(name='Right curb',default=False)
+    left_start: FloatProperty(name='From (%)',default=65.,min=0.,max=100.)
+    left_end: FloatProperty(name='To (%)',default=76.,min=0.,max=100.)
+    left_width: FloatProperty(name='Width (m)',default=1.03,min=.3,max=3.)
+    left_height: FloatProperty(name='Height (mm)',default=36.,min=5.,max=80.)
+    right_start: FloatProperty(name='From (%)',default=48.,min=0.,max=100.)
+    right_end: FloatProperty(name='To (%)',default=58.,min=0.,max=100.)
+    right_width: FloatProperty(name='Width (m)',default=1.86,min=.3,max=3.)
+    right_height: FloatProperty(name='Height (mm)',default=46.,min=5.,max=80.)
     use_mark: BoolProperty(name='Camera mark',default=False)
     mark_at: FloatProperty(name='Road position (%)',min=0,max=100,default=50.,precision=3)
     mark_offset: FloatProperty(name='Offset (m)',min=-75,max=75,precision=3,
@@ -95,9 +116,15 @@ class HILO_Settings(PropertyGroup):
 
 def motion_settings(o, closed):
     """Map the current Blender sidebar to the dependency-free solver."""
-    from .model import Settings
+    from .model import Settings, Suspension
+    from .suspension import preset
+    chassis = None
+    if o.suspension=='PROFILE':
+        chassis = preset(o.profile)
+    elif o.suspension=='CUSTOM':
+        chassis = Suspension(o.mass,round(o.cg,6),1000.*o.spring,o.damping,o.downforce)
     mark = o.mode=='RACE' and o.use_mark
-    return Settings(mode=o.mode, profile=o.profile, speed_kmh=o.speed_kmh,
+    return Settings(suspension=chassis,local_speed=o.local_speed,mode=o.mode, profile=o.profile, speed_kmh=o.speed_kmh,
                     pace=o.pace, margin=o.margin, grip=o.grip, tires=o.tires,
                     start_kmh=o.start_kmh if o.limit_start and not closed else None,
                     end_kmh=o.end_kmh if o.limit_end and not closed else None,
@@ -387,6 +414,7 @@ class HILO_OT_contact(Operator):
     bl_description = 'Sample baked tread on a static mesh. Positive gap means the tire floats'
     bl_options = {'UNDO'}
     full: BoolProperty(name='Every frame',default=False)
+    quarters: BoolProperty(name='Quarter frames',default=False,options={'SKIP_SAVE'})
 
     def execute(self, context):
         from .blender_contact import inspect_contact
@@ -395,15 +423,16 @@ class HILO_OT_contact(Operator):
         if not take or 'hilo_summary' not in take:
             return {'CANCELLED'}
         try:
-            result = inspect_contact(context,take,o.contact_mesh,self.full)
+            result = inspect_contact(context,take,o.contact_mesh,self.full,self.quarters)
         except ValueError as exc:
             self.report({'ERROR'},str(exc))
             return {'CANCELLED'}
         take['hilo_contact'] = json.dumps(result)
         w = result['worst']
-        level = 'WARNING' if abs(w['mm'])>5. or result['missing'] else 'INFO'
+        maximum = result.get('worst_residual',{}).get('residual_mm', w['mm'])
+        level = 'WARNING' if abs(maximum)>5. or result['missing'] else 'INFO'
         self.report({level}, f"{result['contacts']} contacts, {result['missing']} misses. "
-                             f"Worst {w['wheel']} {w['mm']:+.1f} mm at {w['frame']:.2f}")
+                             f"Raw gap {w['wheel']} {w['mm']:+.1f} mm at {w['frame']:.2f}")
         return {'FINISHED'}
 
 
@@ -489,6 +518,8 @@ class HILO_PT_drive(Panel):
         for key in ('speed_kmh','margin','pace','grip'):
             box.prop(o,key,slider=key in ('pace','grip'))
         box.prop(o,'tires')
+        if o.tires:
+            box.prop(o,'local_speed')
         if not closed:
             row = box.row(align=True)
             row.prop(o, 'limit_start', toggle=1)
@@ -498,7 +529,32 @@ class HILO_PT_drive(Panel):
             if o.limit_end:
                 box.prop(o, 'end_kmh')
         box = ui.box()
-        box.label(text='03   Bake', icon='ACTION')
+        box.label(text='03   Chassis & surface', icon='MOD_PHYSICS')
+        if o.output=='SNAPSHOT':
+            box.label(text='Fixed mesh · no wheel travel',icon='INFO')
+        box.prop(o,'suspension')
+        if o.suspension=='CUSTOM':
+            for key in ('mass','cg','spring','damping','downforce'):
+                box.prop(o,key)
+        elif o.suspension=='PROFILE':
+            from .suspension import preset
+            setup = preset(o.profile)
+            box.label(text=f'{setup.mass:.0f} kg    ·    {setup.spring/1000:.0f} N/mm    ·    {setup.damping:.0f} Ns/m')
+        row=box.row(align=True)
+        for side in ('left','right'):
+            row.prop(o,'curb_'+side,toggle=True)
+        if o.curb_left or o.curb_right:
+            box.label(text='Width measured inward from edge')
+        for side in ('left','right'):
+            if getattr(o,'curb_'+side):
+                group=box.box()
+                group.label(text=side.title()+' curb')
+                for keys in (('start','end'),('width','height')):
+                    row=group.row(align=True)
+                    for key in keys:
+                        row.prop(o,side+'_'+key)
+        box = ui.box()
+        box.label(text='04   Bake', icon='ACTION')
         box.prop(o, 'output')
         if o.output in {'SNAPSHOT','AUTO'}:
             box.prop(o,'car')
@@ -541,6 +597,13 @@ class HILO_PT_drive(Panel):
         gap = min(s['min_clearance'], s['checks']['sampled_gap_m'],
                   s['checks'].get('midpoint_gap_m',math.inf))
         box.label(text=f"Min. clearance   {gap:.2f} m")
+        if s.get('suspension'):
+            ch=s['suspension']
+            box.label(text=f"Travel {ch['peak_travel_mm']:.1f} mm  ·  Lift {ch['peak_lift_mm']:.1f} mm")
+            if s.get('curbs'):
+                box.label(text=f"Peak curb input {ch['peak_curb_mm']:.1f} mm")
+        if s.get('local_passes'):
+            box.label(text=f"Local speed passes   {s['local_passes']}")
         if s.get('mark'):
             m = s['mark']
             hit = take['hilo_start'] + m['time']*s['fps']
@@ -582,14 +645,23 @@ class HILO_PT_drive(Panel):
             row.enabled = ready
             row.operator('hilo.contact',text='Quick check').full = False
             row.operator('hilo.contact',text='Every frame').full = True
+            dense = test.row()
+            dense.enabled = ready
+            dense.operator('hilo.contact',text='Quarter frames + cues').quarters = True
             if 'hilo_contact' in take:
                 r = json.loads(take['hilo_contact'])
                 test.label(text=f"Last check  ·  {r['surface']}")
-                test.label(text=f"{r['frames']} frames  ·  {r['contacts']} contacts")
-                test.label(text=f"95% within {r['p95_mm']:.2f} mm")
+                mode = '¼ frame' if r.get('quarters') else 'Full' if r['full'] else 'Quick'
+                test.label(text=f"{mode}  ·  {r['frames']} poses  ·  {r['contacts']} contacts")
+                test.label(text=f"Raw gap · 95% within {r['p95_mm']:.2f} mm")
                 w = r['worst']
-                test.operator('hilo.cue',text=f"Worst {w['wheel']} {w['mm']:+.2f} mm  ·  F{w['frame']:.1f}",
-                              icon='ERROR' if abs(w['mm'])>5. else 'PLAY').frame = w['frame']
+                test.operator('hilo.cue',text=f"Raw gap {w['wheel']} {w['mm']:+.2f} mm  ·  F{w['frame']:.2f}",
+                              icon='PLAY').frame = w['frame']
+                if 'worst_residual' in r:
+                    delta = r['worst_residual']
+                    test.label(text=f"Less lift · 95% within {r['p95_residual_mm']:.2f} mm")
+                    test.operator('hilo.cue',text=f"Error {delta['wheel']} {delta['residual_mm']:+.2f} mm  ·  F{delta['frame']:.2f}",
+                                  icon='ERROR' if abs(delta['residual_mm'])>5. else 'PLAY').frame = delta['frame']
                 if r['missing']:
                     test.operator('hilo.cue',text=f"{r['missing']} missed  ·  Show first",
                                   icon='ERROR').frame = r['first_missing']['frame']

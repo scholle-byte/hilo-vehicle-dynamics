@@ -9,6 +9,8 @@ from .dynamics import TIRE_PROFILE
 
 # sRGB, roughness, metallic, emission
 _PALETTE = {
+    'Curb Red': ('de3420', .75, .00, 0),
+    'Curb White': ('f5f2e7', .74, .00, 0),
     'Lava': ('ff4816', .26, .24, 0),
     'Carbon': ('191e24', .38, .20, 0),
     'Glass': ('1c3038', .14, .44, 0),
@@ -277,4 +279,7 @@ def ribbon(road, race, cache):
         edge(2.23,2.49,.67,'Concrete')
         edge(2.49,2.60,.67,'Concrete',-1.10)
         edge(.00,2.60,-.43,'Concrete')
+    if road.curbs:
+        from .surface import add_patches
+        add_patches(g,road)
     return g.mesh('Road', cache)

@@ -4,6 +4,8 @@ Queries are along the rig's local up. The evaluated road is frozen at the
 current frame, wheel vertices are sampled from the baked, rigid mesh.
 """
 import json
+import csv
+import io
 import math
 import numpy as np
 from mathutils import Vector
@@ -36,7 +38,7 @@ def _surface(context, take, mesh):
     tri = tri.reshape(-1,3)
     if mesh==default:
         # Only the actual tread surface. Exclude painted stripes and barriers.
-        slots = [i for i,m in enumerate(me.materials) if m and m.name.startswith('HILO • Asphalt')]
+        slots = [i for i,m in enumerate(me.materials) if m and m.name.startswith(('HILO • Asphalt','HILO • Curb '))]
         if not slots:
             raise ValueError('Preview asphalt material missing. Choose a separate road mesh.')
         ids = np.empty(len(faces),dtype=np.int32)
@@ -71,8 +73,21 @@ def _tires(take):
         yield corner, max(choices,key=lambda item:item[0])
 
 
-def _frames(take, full):
+def _frames(take, full, quarters=False):
     first, last = take['hilo_start'], take['hilo_end']
+    if quarters:
+        # Keep the shutter grid on the timeline even for a fractional start.
+        # Also inspect exact events such as a short lift or a locked mark.
+        lo, hi = math.ceil(first*4), math.ceil(last*4)
+        if hi-lo>8000:
+            raise ValueError('Quarter frames supports 2,000 frames. Use Quick or split the take.')
+        report = json.loads(take['hilo_summary'])
+        grid = {i/4 for i in range(lo,hi)} | {first,last}
+        for cue in report['cues']:
+            f = first+cue['time']*report['fps']
+            if first < f < last and abs(f*4-round(f*4))>1.e-5:
+                grid.add(f)
+        return np.asarray(sorted(grid))
     frames = np.asarray(sorted({first,*range(math.ceil(first),math.ceil(last)),last}))
     if full and len(frames)>2000:
         raise ValueError('Full check supports 2,000 frames. Use Quick or split the take.')
@@ -101,7 +116,25 @@ def _measure(tree, up, points):
     return clearance
 
 
-def inspect_contact(context, take, mesh=None, full=False):
+def _planned_lift(take,frames):
+    """Match mesh probes against the bake's original lift telemetry in mm."""
+    if not take.get('hilo_csv') or not json.loads(take['hilo_summary']).get('suspension'):
+        return None
+    cols = ('t',)+tuple('wheel_lift_'+k.lower() for k in CORNERS)
+    try:
+        table = csv.reader(io.StringIO(take['hilo_csv'].as_string()))
+        names = next(table)
+        idx = [names.index(k) for k in cols]
+        a = np.array([[float(r[j]) for j in idx] for r in table if r])
+        if len(a)<2 or not np.isfinite(a).all() or np.any(np.diff(a[:,0])<=0.):
+            return None
+    except (ValueError, StopIteration, IndexError, csv.Error):
+        return None
+    grid = take['hilo_start']+take['hilo_fps']*a[:,0]
+    return {key:np.interp(frames,grid,v)*1000. for key,v in zip(CORNERS,a.T[1:])}
+
+
+def inspect_contact(context, take, mesh=None, full=False, quarters=False):
     """Report signed gap in millimetres. Positive means floating above the road."""
     sc = context.scene
     rig = take.get('hilo_root')
@@ -110,11 +143,12 @@ def inspect_contact(context, take, mesh=None, full=False):
     unit = metres(sc)
     wheels = list(_tires(take))
     name, tree = _surface(context,take,mesh)
-    frames = _frames(take,full)
+    frames = _frames(take,full,quarters)
     prior = sc.frame_current, sc.frame_subframe, sc.camera
+    target = _planned_lift(take,frames)
     results, missing = [],[]
     try:
-        for f in frames:
+        for j,f in enumerate(frames):
             f = float(f)
             sc.frame_set(math.floor(f),subframe=f%1.)
             up = np.asarray(rig.matrix_world)[:3,2]
@@ -123,7 +157,11 @@ def inspect_contact(context, take, mesh=None, full=False):
                 p = (pts @ np.asarray(obj.matrix_world)[:3].T)*unit
                 gap = _measure(tree,up,p)
                 if math.isfinite(gap):
-                    results.append(dict(frame=f,wheel=corner,mm=gap*1000.))
+                    point = dict(frame=f,wheel=corner,mm=gap*1000.)
+                    if target is not None:
+                        point.update(lift_mm=float(target[corner][j]),
+                                     residual_mm=float(gap*1000.-target[corner][j]))
+                    results.append(point)
                 else:
                     missing.append(dict(frame=f,wheel=corner))
     finally:
@@ -134,7 +172,11 @@ def inspect_contact(context, take, mesh=None, full=False):
         raise ValueError('No asphalt within 0.5 m of the tires. Check the target and units.')
     worst = max(results,key=lambda r:abs(r['mm']))
     values = np.array([r['mm'] for r in results])
-    return dict(surface=name, full=full, frames=len(frames), contacts=len(results),
+    stats = dict(surface=name, full=full or quarters, quarters=quarters, frames=len(frames), contacts=len(results),
                 missing=len(missing), first_missing=missing[0] if missing else None,
                 min_mm=float(values.min()),max_mm=float(values.max()),
                 p95_mm=float(np.percentile(abs(values),95)),worst=worst)
+    if target is not None:
+        stats['worst_residual'] = max(results,key=lambda r:abs(r['residual_mm']))
+        stats['p95_residual_mm'] = float(np.percentile([abs(r['residual_mm']) for r in results],95))
+    return stats

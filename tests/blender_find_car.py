@@ -82,6 +82,33 @@ def main():
             close(rig.vehicle.wheelbase,2.73)
             assert all(rig.wheels[k][0]==wheels[k] and wheels[k].name in o.rig_report for k in CORNERS)
     print('PASS 16 selections, four directions, off-center pivots, cm scale, source and pinned road')
+    # No help from the calipers. Check common import labels and a hierarchy
+    # where only the parent has the axle and only the mesh has the side.
+    calipers = {k:bpy.data.objects['Caliper '+k] for k in CORNERS}
+    for ob in calipers.values():
+        ob.name = 'Brake'
+    for labels,parents in (
+            (('Front LH','Front RH','Rear LH','Rear RH'),('Wheel',)*4),
+            (('Vorderrad Links','Vorderrad Rechts','Hinterrad Links','Hinterrad Rechts'),('Wheel',)*4),
+            (('Wheel Left','Wheel Right')*2,('Front','Front','Rear','Rear')),
+            (('VL','VR','LH','RH'),('Wheel',)*4)):
+        for k,label,parent in zip(CORNERS,labels,parents):
+            wheels[k].name, wheels[k].parent.name = label, parent
+        activate(body)
+        before = unchanged(owner)
+        assert bpy.ops.hilo.find_car()=={'FINISHED'}
+        assert (o.car,o.forward,o.route_object)==(owner,'-Y',road)
+        assert unchanged(owner)==before
+        rig = inspect_car(bpy.context,o)
+        assert all(rig.wheels[k][0]==wheels[k] for k in CORNERS)
+    wheels['FL'].name = 'Front LH RH'
+    reject(body,'named wheel')
+    wheels['FL'].name = 'Wheel Left'
+    wheels['FL'].parent.name = 'Front Right'
+    reject(body,'named wheel')
+    for k,ob in calipers.items():
+        ob.name = 'Caliper '+k
+    print('PASS four import conventions and two ambiguous side refusals')
     # Only wheel parents carry corner labels.
     for i,k in enumerate(CORNERS):
         wheels[k].name = 'Mesh '+str(i)

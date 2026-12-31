@@ -9,14 +9,17 @@ import tempfile
 
 import numpy as np
 from .model import PROFILES, Settings
-from .planner import plan
+from .planner import plan, adjust_local
 from .dynamics import sample
 from .audit import check_motion
 
-VERSION = '0.2.4'
+VERSION = '0.3.1'
 
 
 def _check(road, settings, fps):
+    if settings.suspension is not None:
+        from .suspension import validate
+        validate(settings.suspension)
     if settings.profile not in PROFILES or settings.mode not in ('CENTER','RACE','LEFT','RIGHT'):
         raise ValueError('Choose a supported profile and drive mode.')
     for label, x, lo, hi in (
@@ -41,7 +44,8 @@ def _identity(road, vehicle, settings, fps, substeps):
     h = hashlib.sha256()
     for a in (road.xyz, road.left, road.right, road.bank):
         h.update(np.asarray(a, dtype='<f8').tobytes())
-    h.update(json.dumps([VERSION,bool(road.closed),asdict(vehicle),asdict(settings),float(fps),substeps],
+    h.update(json.dumps([VERSION,bool(road.closed),asdict(vehicle),asdict(settings),
+                         [asdict(c) for c in road.curbs],float(fps),substeps],
                         sort_keys=True).encode())
     return h.hexdigest()[:16]
 
@@ -56,6 +60,14 @@ def _events(s):
             continue
         out.append(dict(cue=name, time=float(s['t'][i]), distance=float(s['distance'][i]),
                         speed_kmh=float(s['speed'][i]*3.6), value=float(s[key][i])))
+    for key,label in (('curb_rise','curb'),('wheel_lift','lift')):
+        if key in s:
+            for j,corner in enumerate(('FL','FR','RL','RR')):
+                i = int(np.argmax(s[key][:,j]))
+                if s[key][i,j] > .0005:
+                    out.append(dict(cue=f'{label} {corner}',time=float(s['t'][i]),
+                                    distance=float(s['distance'][i]),speed_kmh=float(s['speed'][i]*3.6),
+                                    value=float(s[key][i,j])))
     return sorted(out, key=lambda x:x['time'])
 
 
@@ -63,8 +75,9 @@ def _section(s, key):
     return float(np.max(np.abs(s[key])))
 
 
-def _trajectory(road, v, config, fps):
-    p = plan(road, v, config)
+def _trajectory(road, v, config, fps, p=None):
+    if p is None:
+        p = plan(road, v, config)
     if not all(np.all(np.isfinite(a)) for a in
                (p.xyz, p.speed, p.curvature, p.clearance, p.offset, p.utilization)):
         raise ValueError('Invalid spatial solution.')
@@ -90,6 +103,8 @@ def _trajectory(road, v, config, fps):
 
 def _sample(road, v, p, config, fps, duration, mark, *, audit=False):
     kwargs = {}
+    if config.suspension is not None:
+        kwargs.update(suspension=config.suspension, audit=audit)
     if config.tires:
         kwargs['tires'] = True
     if mark is not None:
@@ -112,8 +127,18 @@ def _evaluate(road, v, settings, fps):
     """Use a fixed audit cadence so changing shot FPS cannot pick another line."""
     attempts = []
     config = settings
-    for _ in range(7):
-        p, duration, mark = _trajectory(road, v, config, fps)
+    local, candidate = None, None
+    local_count = 0
+    global_count = 0
+    # Reserve the original seven global attempts if re-timing the chosen
+    # line is insufficient. Every trial, including local ones, is audited.
+    local_budget = 4 if settings.local_speed else 0
+    for _ in range(7+local_budget):
+        if candidate is None:
+            if global_count >= 7:
+                break
+            global_count += 1
+        p, duration, mark = _trajectory(road, v, config, fps, candidate)
         if not settings.tires:
             return p, _sample(road,v,p,config,fps,duration,mark), mark, attempts
         # Always evaluate axle capacity at 120 Hz, even for a 24 fps shot.
@@ -126,17 +151,31 @@ def _evaluate(road, v, settings, fps):
         gap = float(np.min(footprint(road,v,settings.mode,p,trial)))
         attempts.append(dict(pace=float(config.pace), margin=float(config.margin),
                              speed_kmh=float(config.speed_kmh), peak_demand=peak, steering_fraction=float(steer),
-                             rate_fraction=float(rate), limited=limited, gap_m=gap))
+                             rate_fraction=float(rate), limited=limited, gap_m=gap,
+                             duration=float(duration), local=local is not None,
+                             min_pace=float(local[0].min()) if local is not None else float(config.pace)))
         short = settings.margin - gap
         # Retain a small rate reserve for subframes between audit samples.
         if short <= 1.e-4 and not limited and max(peak,steer) <= 1.00001 and rate<=.98:
-            s = trial if fps==120. and not config.align_mark else _sample(road,v,p,config,fps,duration,mark)
+            s = (trial if fps==120. and not config.align_mark and config.suspension is None
+                 else _sample(road,v,p,config,fps,duration,mark))
             if np.any(s['tire_limited']) or max(_section(s,k) for k in
                                                ('demand_front','demand_rear')) > 1.00001:
                 raise ValueError('Tire demand spikes between audit samples. Lower pace or grip demand.')
             if _steer_rate(s)>v.steer_rate*1.00001 or _section(s,'steer')>v.steer_limit*1.00001:
                 raise ValueError('Steering spike between audit samples. Lower the speed cap.')
             return p,s,mark,attempts
+        if short <= 1.e-4 and local_count < local_budget:
+            local_count += 1
+            try:
+                candidate, local = adjust_local(road, v, config, p, trial, local)
+            except ValueError:
+                # A local grip cap on a steep bank may make even a stationary
+                # car infeasible. Replan the full path using the global policy.
+                local_count = local_budget
+            else:
+                continue
+        local, candidate = None, None
         # Replan instead of clipping the output steering channel or forcing a wheel inside the road.
         margin = config.margin + (short+.04 if short>1.e-4 else 0.)
         pace, speed = config.pace, config.speed_kmh
@@ -193,6 +232,8 @@ def run(road, settings=Settings(), fps=30., *, vehicle=None, substeps=1):
                            speed_kmh=float(s['speed'][i]*3.6),value=mark['offset']))
     summary = dict(version=VERSION, checks=checks, run_id=_identity(road,v,settings,fps,substeps),
                    substeps=substeps, key_hz=float(key_hz),
+                   curbs=[asdict(c) for c in road.curbs],
+                   local_passes=sum(int(item['local']) for item in attempts),
                    fidelity='Physics-informed CGI / generic parameters', settings=asdict(settings),
                    vehicle=asdict(v), selected=p.label, candidates={k:float(x) for k,x in p.candidates.items()},
                    fps=float(fps), closed=bool(road.closed), distance=float(s['distance'][-1]),
@@ -203,6 +244,18 @@ def run(road, settings=Settings(), fps=30., *, vehicle=None, substeps=1):
                    peak_lateral_g=_section(s,'ay')/9.80665,
                    peak_body_roll_deg=float(np.degrees(_section(s,'body_roll'))),
                    mark=mark,tire_checks=attempts,cues=cues,warnings=warnings)
+    if 'wheel_load' in s:
+        if s['wheel_lift'].max() >= .074999:
+            warnings.append('Wheel lift reached the 75 mm rig limit. Inspect the landing.')
+        if s['suspension_travel'].max() > .065:
+            warnings.append('Compression exceeds 65 mm. Inspect wheel-arch clearance.')
+        summary['suspension'] = dict(
+            min_wheel_load_n=float(s['wheel_load'].min()),
+            max_wheel_load_n=float(s['wheel_load'].max()),
+            peak_lift_mm=1.e3*_section(s,'wheel_lift'),
+            peak_travel_mm=1.e3*_section(s,'suspension_travel'),
+            peak_curb_mm=1.e3*_section(s,'curb_rise'),
+            peak_aero_n=_section(s,'aero_load'))
     return p,s,summary
 
 

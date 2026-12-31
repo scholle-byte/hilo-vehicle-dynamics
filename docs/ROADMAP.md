@@ -1,3 +1,5 @@
+> Archiv der Version 0.2. Die [Dokumentation für Version 0.3](../START.md) beschreibt die Änderungen an Fahrwerk, Reifenlast, Curbs und Geschwindigkeitsplanung.
+
 # Prototype checks and priorities
 
 ## 0.2.4 · Subframe motion · 2026-12-31

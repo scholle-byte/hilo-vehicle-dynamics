@@ -151,6 +151,15 @@ def generate(context):
     scene = context.scene
     o = scene.hilo
     road = source_road(context, o)
+    if o.curb_left or o.curb_right:
+        from dataclasses import replace
+        from .model import Curb
+        from .surface import validate
+        curbs = tuple(Curb(sign,getattr(o,side+'_start')/100.,getattr(o,side+'_end')/100.,
+                           getattr(o,side+'_width'),getattr(o,side+'_height')*.001)
+                      for side,sign in (('left',1),('right',-1)) if getattr(o,'curb_'+side))
+        road = replace(road,curbs=curbs)
+        validate(road)
     from .blender_ui import motion_settings
     rig = blender_rig.inspect_car(context, o) if o.output == 'AUTO' else None
     vehicle = rig.vehicle if rig else PROFILES[o.profile]
@@ -246,7 +255,7 @@ def generate(context):
                 take['hilo_wheels'] = json.dumps({k:[o.name for o in group]
                                                  for k,group in rig.wheels.items()})
 
-        if o.route != 'ACTIVE' or o.draw_road:
+        if o.route != 'ACTIVE' or o.draw_road or road.curbs:
             mesh = geo.ribbon(road, o.mode not in {'LEFT','RIGHT'}, materials)
             allocated.append(mesh)
             track = add('Surface', 'surface', mesh)

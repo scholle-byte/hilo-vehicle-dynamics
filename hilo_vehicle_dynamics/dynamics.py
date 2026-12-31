@@ -171,6 +171,7 @@ class _Trajectory:
         from .road import frame
 
         self.closed = road.closed
+        self.curbs = road.curbs
         self.vehicle = vehicle
         self.wheel_y, self.radii, self.widths = _wheel_geometry(vehicle)
         self.plan = plan
@@ -317,6 +318,8 @@ class _Trajectory:
         width, radius = self.widths, self.radii
         support = np.maximum.reduce([side * y0 * width + radial * r * radius
                                      for y0, r in TIRE_PROFILE])
+        if self.curbs:
+            state["_contact"] = (u, d, across, tangent, normal, axle, up)
         return (support - _dot(normal, rel)) / _dot(normal, up)
 
 
@@ -336,7 +339,8 @@ def _body(fixed, vehicle, dt, closed):
     return {"body_pitch": pitch, "body_roll": roll, "body_heave": .06 * np.tanh(heave / .06)}
 
 
-def sample(road, vehicle, plan, fps, *, hz=120., tires=False, key_time=None, align_key=False):
+def sample(road, vehicle, plan, fps, *, hz=120., tires=False, key_time=None, align_key=False,
+           suspension=None, audit=False):
     """Return a timestamped rig cache. Includes the physical end instant.
 
     Frame times sample the same trajectory regardless of output FPS. The body
@@ -360,9 +364,23 @@ def sample(road, vehicle, plan, fps, *, hz=120., tires=False, key_time=None, ali
     fixed = path.state(t, force_dt=dt)
     if tires:
         from .tires import inverse, apply
-        response = inverse(fixed, vehicle, dt, road.closed)
+        response = inverse(fixed, vehicle, dt, road.closed, suspension=suspension)
         apply(fixed, path, response)
-    channels = _body(fixed, vehicle, dt, road.closed)
+    def rise(state):
+        if road.curbs:
+            from .surface import wheel_rise
+            heights = wheel_rise(road, vehicle, state)
+            state.pop("_contact", None)
+            return heights
+        return np.zeros((len(state["t"]), 4))
+
+    detailed = suspension is not None and not audit
+    if detailed:
+        from .suspension import integrate
+        floor = path.wheel_height(fixed) - path.radii + rise(fixed)
+        channels = integrate(fixed, vehicle, suspension, floor, path.wheel_y, dt, road.closed)
+    else:
+        channels = _body(fixed, vehicle, dt, road.closed)
     frame_count = max(1, math.ceil(end * fps - 1.e-8))
     times = np.r_[np.arange(frame_count) / fps, end]
     if key_time is not None:
@@ -385,8 +403,17 @@ def sample(road, vehicle, plan, fps, *, hz=120., tires=False, key_time=None, ali
     if tires:
         apply(pose, path, {k: np.interp(times, t, v) for k, v in response.items()})
     for name, value in channels.items():
-        pose[name] = np.interp(times, t, value)
+        if value.ndim == 2:
+            pose[name] = np.column_stack([np.interp(times, t, a) for a in value.T])
+        else:
+            pose[name] = np.interp(times, t, value)
     pose["wheel_z"] = path.wheel_height(pose)
+    if detailed or road.curbs:
+        pose["curb_rise"] = rise(pose)
+        pose["wheel_z"] += pose["curb_rise"]
+    if detailed:
+        pose["wheel_z"] += pose["wheel_lift"]
+        pose["wheel_load"][pose["wheel_lift"] > 1.e-6] = 0.
 
     # Count full revolutions even when viewing a lap at very low FPS.
     turns = np.interp(times, t, np.unwrap(fixed["yaw"]))

@@ -1,3 +1,5 @@
+> Archiv der Version 0.2. Die [Dokumentation für Version 0.3](../START.md) beschreibt die Änderungen an Fahrwerk, Reifenlast, Curbs und Geschwindigkeitsplanung.
+
 # From a planned line to a CGI take
 
 A good test for a vehicle shot is to move the camera from the roof to the inside front wheel. The braking point, body response, inner wheel angle and contact with the road should still tell the same story. A deterministic recording lets editorial change the camera and rendering frame rate without changing the drive.

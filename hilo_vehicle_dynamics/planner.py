@@ -171,7 +171,7 @@ def _envelope(sq, forward, backward, loop):
     return np.minimum(sq, sweep(sweep(sq, forward)[::-1], reverse)[::-1])
 
 
-def _speed(geometry, beta, v, config, loop):
+def _speed(geometry, beta, v, config, loop, local=None):
     ds, tangent, left, up, ky, kz = geometry
     street = config.mode in ('LEFT', 'RIGHT')
     # Restrict the inside front wheel's Ackermann angle and angular rate.
@@ -197,6 +197,12 @@ def _speed(geometry, beta, v, config, loop):
     # Solve the constant-speed force circle as a quadratic in x = v².
     gx, gy, gz = (G * e[:, 2] for e in (tangent, left, up))
     mu = config.pace * v.mu
+    if local is not None:
+        # Keep vehicle friction physical. Only the budget used to choose
+        # speed is derated; utilization below is relative to the real mu.
+        pace, speed_bound = local
+        mu = pace * v.mu
+        speed = np.minimum(speed, speed_bound)
     m = .965 * mu
     aa = ky**2 - (m*kz)**2
     bb = 2 * (ky*gy - m*m*gz*kz)
@@ -280,6 +286,65 @@ def _speed(geometry, beta, v, config, loop):
         raise ValueError("Combined grip envelope failed to converge.")
     duration = float(np.sum(2 * ds / np.maximum(total_speed, 1e-9)))
     return duration, speed, utilization
+
+
+def adjust_local(road, vehicle, config, p, audit, prior=None):
+    """Feed sampled inverse axle/rate violations back to spatial constraints.
+
+    Retain the winning geometry and mark. Deposit each violation onto the
+    two stations bracketing its arc length. Two linear sweeps taper the
+    restriction in distance rather than in camera frames. For a closed lap
+    pad by a full period to give the seam identical treatment. Recompute
+    both acceleration and braking, never clip the final speed or yaw keys.
+    """
+    loop = road.closed
+    geo = _geometry(p.xyz, frame(road)[1], loop)
+    ds = geo[0]
+    beta = bicycle(geo[4], ds if loop else ds[:-1], vehicle.wheelbase, loop)
+    station = np.r_[0., np.cumsum(ds)]
+    idx = np.clip(np.searchsorted(station, audit['distance']) - 1, 0,
+                  len(ds) - (1 if loop else 2))
+    ratio = np.maximum(audit['demand_front'], audit['demand_rear'])
+    load = np.where(audit['tire_limited'] > 0., np.maximum(ratio, 1.01), 0.)
+    steering = abs(audit['steer']).max(axis=1)/vehicle.steer_limit
+    rate = abs(np.diff(audit['steer'], axis=0)).max(axis=1)
+    rate /= np.diff(audit['t'])*vehicle.steer_rate
+    rate = np.maximum(np.r_[0., rate], np.r_[rate, 0.])
+    control = np.maximum(steering, rate/.98)
+    control = np.where(control>1., control, 0.)
+    # A speed-limited straight may be insensitive to a lower grip budget.
+    # Impose an explicit local speed limit for steering and repeated overload.
+    overload = np.clip(1.-.955/np.maximum(load,.955), 0., .24)
+    slow = np.clip(1.-.94/np.maximum(control,.94), 0., .25)
+    if prior is not None:
+        slow = np.maximum(slow, .55*overload)
+
+    def spread(values, gradient):
+        limits = np.zeros(len(ds))
+        np.maximum.at(limits, idx, values)
+        np.maximum.at(limits, (idx+1) % len(ds), values)
+        if loop:
+            limits = np.tile(limits, 3)
+            x = np.r_[0.,np.cumsum(np.tile(ds,3)[:-1])]
+        else:
+            x = station[:-1]
+        left = np.maximum.accumulate(limits + gradient*x) - gradient*x
+        right = np.maximum.accumulate((limits - gradient*x)[::-1])[::-1] + gradient*x
+        out = np.maximum(left, right)
+        return out[len(ds):2*len(ds)] if loop else out
+
+    if prior is None:
+        prior = (np.full(len(ds), config.pace), np.full(len(ds), np.inf))
+    pace = np.maximum(.3, prior[0]*(1.-spread(overload,.014)))
+    cut = spread(slow,.016)
+    bound = np.where(cut>1.e-6, np.minimum(prior[1],p.speed*(1.-cut)), prior[1])
+    local = (pace,bound)
+    duration, speed, utilization = _speed(geo, beta, vehicle, config, loop, local)
+    label = p.label if p.label.startswith('Local · ') else 'Local · ' + p.label
+    # Initial search times used the pre-audit constraints. They are no
+    # longer feasible comparisons. Prior times remain in the audit report.
+    return replace(p, speed=speed, utilization=utilization, label=label,
+                   candidates={label: duration}), local
 
 
 def _footprint(road, tangent, cross, vehicle, lo, hi):

@@ -1,12 +1,14 @@
 # HILO Vehicle Dynamics
 
-Generate an editable vehicle shot in Blender. Choose a road, a car and a line, then bake motion, wheel articulation and telemetry into a new take. **0.2.4 is a CGI prototype** for continuous paved surfaces. The profiles are generic and the vehicle is constrained to its planned path.
+[Version 0.3 · Fahrwerk, Ergebnisse und Grenzen](START.md)
+
+Generate an editable vehicle shot in Blender. Choose a road, a car and a line, then bake motion, wheel articulation and telemetry into a new take. **0.3.1 is a CGI prototype** for continuous paved surfaces. The profiles are generic and the vehicle is constrained to its planned path.
 
 [Deutscher Schnellstart mit eigenem Fahrzeug und Kameramarke](docs/SCHNELLSTART.md)
 
 ## First drive
 
-1. Build the installer with `python build_addon.py` from the repository root. This step only needs Python. Use the resulting **HILO-Vehicle-Dynamics-0.2.4.zip** directly if you already have it. The entire GitHub source archive has a different structure.
+1. Build the installer with `python build_addon.py` from the repository root. This step only needs Python. Use the resulting **HILO-Vehicle-Dynamics-0.3.1.zip** directly if you already have it. The entire GitHub source archive has a different structure.
 2. In Blender, open Preferences → Add-ons → Install from Disk, select the ZIP and enable **HILO Vehicle Dynamics**. This is a legacy add-on.
 3. In Object Mode, open the 3D Viewport sidebar with **N**, then select **HILO**. Click the **Race** preset and leave **Downhill S** and **Animated proxy** selected. Choose **Bake & frame** and press Space. The original **Generate Drive** action still leaves your timeline and viewport unchanged.
 4. Use **Shot cues** to inspect peak braking, peak lateral load and minimum speed. Change the line to **Center** to bake a reference. Use **Solo take** to isolate one take on the active view layer, including its renders. **Restore all** restores the saved exclusions.
@@ -28,7 +30,7 @@ The add-on does not contact a server. It uses Blender's bundled Python and NumPy
 
 Auto rig freezes the evaluated mesh hierarchy at the current frame. The take keeps shared material references, preserves object-linked overrides and fits axle dimensions from the source. Name calipers explicitly so they steer without spinning. Measured tires spin even under an upright. For other nearby parts the nearest recognized name controls rotation, so name discs and rims separately from the caliper. The baked copy and source can both appear at render time. Park the source out of shot. A single merged mesh, dual wheels, rig deformation transfer and arbitrary initial steering are outside auto-rig scope.
 
-The route reader uses the original control structure at its world transform. Apply any required road deformation to a working copy first. Use a simple, smooth ribbon without forks or abrupt height changes. Self-crossings, traffic, collisions and curb impact are outside the model. Check alignment against your original asphalt, especially when using a low wheel camera.
+The route reader uses the original control structure at its world transform. Apply any required road deformation to a working copy first. Use a simple, smooth ribbon without forks or abrupt height changes. Self-crossings, traffic, arbitrary collisions and sharp steps are outside the model. The ribbon supports explicit ramped curb patches. Check alignment against your original asphalt, especially when using a low wheel camera.
 
 For a road shot, try **Coastal road → Right → SUV**, a 70 km/h cap and pace 0.48. The lane modes include the center divider in the clearance check. For a track shot, try **Closed circuit → Race**. Change **Grip** to 0.65 to study a lower-grip run. It is a scalar sensitivity test, without a weather model. Entry and exit values are speed caps on open sections. The solver can go slower when required.
 
@@ -46,7 +48,7 @@ The CSV includes subframes. Use `hilo_start + t * fps` for timeline positions. T
 
 ## Check the tires from a low camera
 
-After baking an animated proxy or auto rig, select a separate static **Asphalt** mesh or leave it empty to check the generated preview. **Quick check** tests up to 48 evenly spaced poses plus shot cues. **Every frame** tests integer frames and physical endpoints up to 2,000 instants. Click the worst discrepancy to inspect the wheel. Positive millimetres mean floating. A warning appears above 5 mm absolute error or if a wheel has no valid hit. Recheck after edits.
+After baking an animated proxy or auto rig, select a separate static **Asphalt** mesh or leave it empty to check the generated preview. **Quick check** tests up to 48 evenly spaced poses plus shot cues. **Every frame** tests integer frames and physical endpoints up to 2,000 instants. **Quarter frames + cues** adds quarter-frame samples and shot cues for up to 2,000 frames. **Error** subtracts planned wheel lift when telemetry is available. Click the worst discrepancy to inspect the wheel. Positive millimetres mean floating. A warning appears above 5 mm absolute error or if a wheel has no valid hit. Recheck after edits.
 
 The check casts rays along the local suspension axes against the road evaluated at the current frame. It samples up to 256 low tread vertices per wheel, within ±0.5 m of the surface. It cannot certify moving roads, intervening subframes, tire deformation or a collision-free shot. It does not adjust the animation.
 
@@ -56,13 +58,15 @@ The check casts rays along the local suspension axes against the road evaluated 
 - **Line and speed.** Search up to 39 candidates per unmarked race search or 44 with a camera mark, including the centerline, low-curvature offsets, a shorter inside path, apex timing changes and local refinements. Recompute the speed profile and travel time for each feasible candidate. The selected line is the quickest one found in this search. There is no global optimality guarantee.
 - **Force budget.** Project gravity, grade, banking and normal acceleration into a local road frame. Sweep the speed envelope in both directions, share tire capacity between braking and cornering and smooth acceleration transitions.
 - **Animation.** Use an inverse bicycle model, dual front steering angles, individual wheel travel and rotation, damped pitch, roll and heave. Compute body response and wheel phase on a grid of at least 120 Hz before sampling the shot.
-- **Verification.** Reproject six footprint samples at each exported pose and between consecutive keys. The optional [tire model](docs/TIRES.md) checks both axle demands and steering at 120 Hz, with up to seven planning attempts. Actual accepted pace, cap and margin are in the take’s tire checks. Store the conservative clearance, measured sample clearance, candidate times, run ID and cues on the take. The CSV is embedded as a Blender text block and can also be exported. A run ID fingerprints numerical inputs and package version. It is not a unique identifier for different edits of the same version.
+- **Verification.** Reproject six footprint samples at each exported pose and between consecutive keys. The optional [tire model](docs/TIRES.md) checks both axle demands and steering at 120 Hz, with up to four local corrections and seven global attempts. Actual accepted pace, cap and margin are in the take’s tire checks. Store the conservative clearance, measured sample clearance, candidate times, run ID and cues on the take. The CSV is embedded as a Blender text block and can also be exported. A run ID fingerprints numerical inputs and package version. It is not a unique identifier for different edits of the same version.
 
 ## Reproduce the checks
 
 For standalone use, install NumPy in Python 3.11 or newer. The test scripts use synthetic roads. Run the Blender scripts with a clean startup.
 
 ```sh
+python tests/verify03.py
+python tests/stress_local_speed.py
 python -m unittest discover -s tests -v
 python tests/stress.py
 python tests/stress.py --tires --count 1000
@@ -70,14 +74,14 @@ python tests/stress.py --subframes --count 100
 python tests/stress.py --subframes --tires --count 100
 python examples/review.py
 python build_addon.py
-blender -b --factory-startup --python-exit-code 1 -P tests/blender_smoke.py -- HILO-Vehicle-Dynamics-0.2.4.zip
-blender -b --factory-startup --python-exit-code 1 -P tests/blender_subframes.py -- HILO-Vehicle-Dynamics-0.2.4.zip
+blender -b --factory-startup --python-exit-code 1 -P tests/blender_smoke.py -- HILO-Vehicle-Dynamics-0.3.1.zip
+blender -b --factory-startup --python-exit-code 1 -P tests/blender_subframes.py -- HILO-Vehicle-Dynamics-0.3.1.zip
 blender -b --factory-startup --python-exit-code 1 -P tests/blender_contact.py
-blender -b --factory-startup --python-exit-code 1 -P tests/blender_rig.py -- HILO-Vehicle-Dynamics-0.2.4.zip
-blender -b --factory-startup --python-exit-code 1 -P tests/blender_find_car.py -- HILO-Vehicle-Dynamics-0.2.4.zip
-blender -b --factory-startup --python-exit-code 1 -P tests/blender_axles.py -- HILO-Vehicle-Dynamics-0.2.4.zip
-blender -b --factory-startup --python-exit-code 1 -P tests/blender_workflow.py -- HILO-Vehicle-Dynamics-0.2.4.zip
-blender -b --factory-startup --python-exit-code 1 -P tests/blender_inspection.py -- HILO-Vehicle-Dynamics-0.2.4.zip
+blender -b --factory-startup --python-exit-code 1 -P tests/blender_rig.py -- HILO-Vehicle-Dynamics-0.3.1.zip
+blender -b --factory-startup --python-exit-code 1 -P tests/blender_find_car.py -- HILO-Vehicle-Dynamics-0.3.1.zip
+blender -b --factory-startup --python-exit-code 1 -P tests/blender_axles.py -- HILO-Vehicle-Dynamics-0.3.1.zip
+blender -b --factory-startup --python-exit-code 1 -P tests/blender_workflow.py -- HILO-Vehicle-Dynamics-0.3.1.zip
+blender -b --factory-startup --python-exit-code 1 -P tests/blender_inspection.py -- HILO-Vehicle-Dynamics-0.3.1.zip
 blender -b --factory-startup --python-exit-code 1 -P examples/auto_rig.py -- auto.blend
 blender -b --factory-startup --python-exit-code 1 -P examples/demo.py -- drive.blend
 ```

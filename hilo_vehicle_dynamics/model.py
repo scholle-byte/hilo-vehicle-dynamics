@@ -35,12 +35,31 @@ PROFILES = {
 
 
 @dataclass(frozen=True)
+class Suspension:
+    mass: float
+    cg: float
+    spring: float
+    damping: float
+    downforce: float
+
+
+@dataclass(frozen=True)
+class Curb:
+    side: int  # +1 left, -1 right
+    start: float  # fraction along road
+    end: float
+    width: float  # from outer boundary inward, m
+    height: float  # m
+
+
+@dataclass(frozen=True)
 class Road:
     xyz: np.ndarray
     left: np.ndarray
     right: np.ndarray
     bank: np.ndarray
     closed: bool
+    curbs: tuple[Curb, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -58,6 +77,8 @@ class Settings:
     mark_offset: float = 0.
     mark_tolerance: float = .25
     align_mark: bool = False  # Sample on the camera mark’s frame grid
+    local_speed: bool = False
+    suspension: Suspension | None = None
 
 
 @dataclass(frozen=True)

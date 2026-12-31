@@ -104,10 +104,14 @@ def _solve(dt, closed, A, E, K, C, D, rate, gain):
     return out.T
 
 
-def inverse(state, vehicle, dt, closed):
+def inverse(state, vehicle, dt, closed, suspension=None):
     """Return corrections and diagnostic channels on a fixed time mesh."""
     tune = TUNES.get(vehicle.name.upper(), TUNES["SPORT"])
-    L, mass = vehicle.wheelbase, tune.mass
+    # The uncalibrated axle model splits aerodynamic load in proportion
+    # to static axle weight, so its resultant acts through the CG.
+    mass = tune.mass if suspension is None else suspension.mass
+    height = tune.height if suspension is None else suspension.cg
+    L = vehicle.wheelbase
     mid = .5*L
     b = tune.front_share * L
     a = L-b
@@ -125,7 +129,9 @@ def inverse(state, vehicle, dt, closed):
     xx = ca*state["ax"] - sa*state["ay"]
     yy = sa*state["ax"] + ca*state["ay"]
     total = state["normal_g"]*G
-    rear0 = a/L*total + tune.height/L*(xx - d*r0**2)
+    if suspension is not None:
+        total = total + suspension.downforce / mass * (speed / (100./3.6))**2
+    rear0 = a/L*total + height/L*(xx - d*r0**2)
     rz = np.maximum(.1*G, rear0)
     # A softer effective spring at high utilization models loss of local
     # cornering stiffness. This bounded law has no post-peak branch.
@@ -151,7 +157,7 @@ def inverse(state, vehicle, dt, closed):
     # Keep axle demands unbounded so a caller can replan a failed take.
     longitudinal = xx - yy*correction - d*yaw**2
     lateral = yy + xx*correction
-    load_front = (b*total - tune.height*longitudinal)/L
+    load_front = (b*total - height*longitudinal)/L
     load_rear = total-load_front
     fz = np.maximum(.05*G, load_front)
     rz = np.maximum(.05*G, load_rear)
