@@ -65,7 +65,7 @@ class Inspection:
     fit_error_mm: float
 
 
-def _corner(label):
+def _corner_hints(label):
     """Recognize common LF, Front.Left and German VL-style corner names."""
     tokens = re.sub(r'(tyre|tire|rad|wheel|rim|felge|reifen)', ' ',label)
     tokens = set(re.findall('[a-z]+',tokens))
@@ -74,10 +74,16 @@ def _corner(label):
                                 ('rl','lr','hl','lh','rearleft','leftrear'),
                                 ('rr','hr','rh','rearright','rightrear'))):
         if tokens.intersection(names):
-            return k
-    a = 'F' if tokens & {'front','vorne'} else 'R' if tokens & {'rear','hinten','back'} else ''
-    b = 'L' if tokens & {'left','links','l'} else 'R' if tokens & {'right','rechts','r'} else ''
-    return a+b if a and b else None
+            yield k
+    for axle,ends in (('F',{'front','vorne'}),('R',{'rear','hinten','back'})):
+        if tokens & ends:
+            for side,names in (('L',{'left','links','l'}),('R',{'right','rechts','r'})):
+                if tokens & names:
+                    yield axle+side
+
+
+def _corner(label):
+    return next(_corner_hints(label),None)
 
 
 def _radius(pts,lo,hi):
@@ -280,6 +286,90 @@ def inspect_car(context,opt):
         details.append('Manual • ' + ' '.join(manual))
     details.extend(f"{k} · {', '.join(ob.name for ob in objs)}" for k,objs in wheels.items())
     return Inspection(v,wheels,details,origin,centers,parts,error*1000)
+
+
+def _named_parts(owner, group):
+    """Match individual mesh and parent tags without hiding contradictions."""
+    labels = {}
+    for ob in group:
+        if ob.type != 'MESH' or ob.hide_render or ob == owner:
+            continue
+        hints = set()
+        node = ob
+        while node != owner:
+            hints.update(_corner_hints(node.name.lower()))
+            node = node.parent
+        if len(hints)==1:
+            labels[ob] = hints.pop()
+    return labels
+
+
+def _branch(owner, ob):
+    while ob.parent != owner:
+        ob = ob.parent
+    return ob
+
+
+def find_car(context, opt):
+    """Resolve a selected part to the nearest named assembly, without edits."""
+    from types import SimpleNamespace
+    active = context.active_object
+    if not active or not active.select_get() or active.mode!='OBJECT':
+        raise ValueError('Select a car part in Object Mode.')
+    if any(getattr(opt,'wheel_'+key.lower()) for key in CORNERS):
+        raise ValueError('Manual wheels assigned. Use Check wheels or clear overrides first.')
+    owner = active
+    while owner:
+        if context.scene.objects.get(owner.name)!=owner:
+            raise ValueError('Choose a car parent in the current scene.')
+        group = {owner,*(ob for ob in owner.children_recursive if context.scene.objects.get(ob.name)==ob)}
+        if opt.route_object in group or any(ob.get('hilo_role') for ob in group):
+            raise ValueError('Choose a source car separate from the road and baked takes.')
+        labels = _named_parts(owner,group)
+        if set(labels.values())==set(CORNERS):
+            break
+        owner = owner.parent
+    else:
+        raise ValueError('Need four named wheel groups (FL, FR, RL, RR). Use Pin car for manual setup.')
+
+    branches = {}
+    for ob,key in labels.items():
+        branches.setdefault(_branch(owner,ob),set()).add(key)
+    if any(len(keys)==4 for keys in branches.values()):
+        raise ValueError('Wheels belong to a nested assembly. Use Pin car on its vehicle root.')
+    graph = context.evaluated_depsgraph_get()
+    basis = owner.evaluated_get(graph).matrix_world
+    if basis.determinant()<=0:
+        raise ValueError('Use an upright car parent with positive scale.')
+    # Bounds are only a cheap direction hint. A single full inspection
+    # verifies geometry and the actual tire at each corner before pinning.
+    inv = basis.inverted()
+    centers = {key:[] for key in CORNERS}
+    for ob,key in labels.items():
+        ev = ob.evaluated_get(graph)
+        center = np.mean(np.asarray(ev.bound_box),axis=0)
+        centers[key].append((np.array(inv @ ev.matrix_world) @ np.r_[center,1.])[:2])
+    fl,fr,rl,rr = (np.median(centers[key],axis=0) for key in CORNERS)
+    direction = fl+fr-rl-rr
+    axis = int(np.argmax(abs(direction)))
+    forward = ('-' if direction[axis]<0 else '') + 'XY'[axis]
+    trial = SimpleNamespace(car=owner, profile=opt.profile, forward=forward)
+    rig = inspect_car(context,trial)
+    anchors = {key:rig.wheels[key][0] for key in CORNERS}
+    if any(labels.get(ob)!=key for key,ob in anchors.items()):
+        raise ValueError('Tire names and positions disagree. Use Pin car and check Forward.')
+    # A wheel-only subtree can pass a basic fit if it also contains
+    # a small spare part. Require a plausible body for automatic pinning.
+    wheel_parts = {ob for group in rig.wheels.values() for ob in group}
+    body = [p for p in rig.parts if p.obj not in wheel_parts]
+    hi = np.max([p.hi for p in body],axis=0)
+    span = hi - np.min([p.lo for p in body],axis=0)
+    v = rig.vehicle
+    if span[0]<.8*v.wheelbase or span[1]<.5*v.track or hi[2]<rig.origin[2]+v.radius:
+        raise ValueError('Incomplete body. Use Pin car on the whole vehicle.')
+    if active!=owner and not any(p.obj==active for p in rig.parts):
+        raise ValueError('Select a render-enabled car mesh or the car root.')
+    return owner,forward,rig
 
 
 def copy_appearance(evaluated, item):

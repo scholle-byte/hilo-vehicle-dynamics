@@ -1,5 +1,14 @@
 # Prototype checks and priorities
 
+## 0.2.3 · Find car from selection · 2026-12-31
+
+One action locates the nearest assembly with four named corners, estimates its forward axis from evaluated bounds, then checks the actual tire geometry and body before changing the setup. The original Pin car action remains available. No solver changes.
+
+- Blender 4.3.2 Linux ZIP comparison on the synthetic example. Starting at default +X with no corrections, Pin car on `903c285` followed by inspection worked in 1/16 combinations. Find car from selection worked in 16/16. The matrix covers a root, body mesh, tire and caliper across +X, −X, +Y and −Y. This measures a shortcut on one fixture, not general import accuracy.
+- `tests/blender_find_car.py` also exercises shifted origins, centimeter scale, source preservation, German group names, a pinned road and nine refusal cases. The resulting straight drive had 396 wheel samples, zero misses and maximum absolute gap below 0.736 mm.
+- Clean ZIP install, enable, bake and removal, seven Blender scripts, 49 Python tests and 200 stress runs (100 mixed, 100 marked tire cases, indices 0–99) passed. No macOS or Blender 5 test.
+- The shortcut requires four unambiguous corner labels and a plausible body. It declines shared wheels-only branches and manual overrides. Consistently mislabeled models can still point backward. Confirm Forward before baking.
+
 ## 0.2.2 · Steering at open road ends · 2026-12-31
 
 On `b42ee4d` a constant left arc could produce right steering at both ends. Endpoint secants distorted the first and last Hermite spans. Odd reflection in the road filter also inverted the bend. Open roads now use one-sided quadratic tangents and continue the second difference into the filter padding. A tapered correction keeps the authored endpoints fixed. Closed circuits retain their periodic rules.

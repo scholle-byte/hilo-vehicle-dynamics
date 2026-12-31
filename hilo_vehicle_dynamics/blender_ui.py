@@ -152,6 +152,26 @@ class HILO_OT_pin(Operator):
         return {'FINISHED'}
 
 
+class HILO_OT_find_car(Operator):
+    bl_idname = 'hilo.find_car'
+    bl_label = 'Find car from selection'
+    bl_description = 'Select a car mesh. Detect the parent and forward axis from four named wheels and verify their geometry'
+    bl_options = {'UNDO'}
+
+    def execute(self, context):
+        from .blender_rig import find_car
+        o = context.scene.hilo
+        try:
+            owner, forward, rig = find_car(context,o)
+        except ValueError as exc:
+            self.report({'ERROR'},str(exc))
+            return {'CANCELLED'}
+        o.car, o.forward, o.output = owner, forward, 'AUTO'
+        o.rig_report = '\n'.join(rig.diagnostics)
+        self.report({'INFO'},f'{owner.name} · Forward {forward} · Four wheels verified')
+        return {'FINISHED'}
+
+
 class HILO_OT_inspect(Operator):
     bl_idname = 'hilo.inspect_car'
     bl_label = 'Check wheels'
@@ -432,6 +452,7 @@ class HILO_PT_drive(Panel):
         row = box.row(align=True)
         row.operator('hilo.pin',text='Pin road').role = 'ROAD'
         row.operator('hilo.pin',text='Pin car').role = 'CAR'
+        box.operator('hilo.find_car',icon='VIEWZOOM')
         if o.route == 'ACTIVE':
             box.prop(o,'route_object')
             box.label(text=f'1 BU = {metres(sc):g} m  ·  base geometry')
@@ -576,7 +597,7 @@ class HILO_PT_drive(Panel):
                 row.operator('hilo.cue', text=f"{frame:.1f}", icon='PLAY').frame = frame
 
 
-_CLASSES = (HILO_LayerState,HILO_Settings,HILO_OT_solo,HILO_OT_preset,HILO_OT_pin,HILO_OT_inspect,HILO_OT_mark,HILO_OT_preview,
+_CLASSES = (HILO_LayerState,HILO_Settings,HILO_OT_solo,HILO_OT_preset,HILO_OT_pin,HILO_OT_find_car,HILO_OT_inspect,HILO_OT_mark,HILO_OT_preview,
             HILO_OT_generate,HILO_OT_range,HILO_OT_select,HILO_OT_cue,HILO_OT_contact,HILO_OT_csv,HILO_PT_drive)
 
 

@@ -3,7 +3,7 @@
 bl_info = {
     "name": "HILO Vehicle Dynamics",
     "author": "HILO",
-    "version": (0, 2, 2),
+    "version": (0, 2, 3),
     "blender": (4, 3, 0),
     "location": "3D View > Sidebar > HILO",
     "description": "Plan a racing line or lane drive, then bake an editable take",
