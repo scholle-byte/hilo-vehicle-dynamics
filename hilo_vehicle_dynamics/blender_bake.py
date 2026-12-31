@@ -156,7 +156,10 @@ def generate(context):
     vehicle = rig.vehicle if rig else PROFILES[o.profile]
     fps = scene.render.fps / scene.render.fps_base
     config = motion_settings(o,road.closed)
-    plan, data, report = api.run(road, config, fps, vehicle=vehicle)
+    # Quarter-frame shutter samples at film rates, half frames up to
+    # 60 fps. Keep the original frame lattice, even with a locked mark.
+    steps = (4 if fps<=30. else 2 if fps<=60. else 1) if o.subframe_keys else 1
+    plan, data, report = api.run(road, config, fps, vehicle=vehicle, substeps=steps)
     unit = metres(scene)
     first = float(scene.frame_current if o.at_cursor else scene.frame_start)
     mark = report.get('mark')
@@ -178,11 +181,17 @@ def generate(context):
         if mark is not None:
             pinned.add(int(np.argmin(abs(data['t']-mark['time']))))
         for i in close:
+            if i not in pinned and i+1 not in pinned:
+                raise ValueError('Key spacing too small. Reduce time stretching or disable Subframe keys.')
             if i in pinned and i+1 in pinned:
                 raise ValueError('Mark too near an endpoint for this frame precision.')
             keep[i if i+1 in pinned else i+1] = False
         frames = frames[keep]
         data = {k:v[keep] for k,v in data.items()}
+        # Test the actual interpolation chords after merging a near-coincident
+        # key with the camera mark or the physical start/end of the take.
+        from .audit import check_motion
+        report['checks'] = check_motion(road,vehicle,config,plan,data)
     with tempfile.TemporaryDirectory() as tmp:
         path = Path(tmp) / 'telemetry.csv'
         api.write_csv(path, data)

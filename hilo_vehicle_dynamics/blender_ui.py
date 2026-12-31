@@ -52,6 +52,8 @@ class HILO_Settings(PropertyGroup):
     limit_end: BoolProperty(name="Exit cap", default=False)
     start_kmh: FloatProperty(name="Entry (km/h)",default=0, min=0,max=450,precision=1)
     end_kmh: FloatProperty(name="Exit (km/h)",default=0, min=0,max=450,precision=1)
+    subframe_keys: BoolProperty(name="Subframe keys", default=True,
+        description="Sample motion 4 times per frame up to 30 fps and twice up to 60 fps. Disable for a lighter edit and CSV")
     at_cursor: BoolProperty(name="Start at current frame", default=False)
     draw_road: BoolProperty(name="Add road preview", default=False,
                             description="Generate a reference surface over the selected route")
@@ -514,6 +516,8 @@ class HILO_PT_drive(Panel):
                     for line in o.rig_report.splitlines():
                         for short in textwrap.wrap(line,32):
                             box.label(text=short)
+        if sc.render.fps/sc.render.fps_base<=60.:
+            box.prop(o,'subframe_keys')
         if not (o.mode=='RACE' and o.use_mark and o.lock_frame):
             box.prop(o, 'at_cursor')
         row = box.row()
@@ -530,6 +534,8 @@ class HILO_PT_drive(Panel):
             return
         box = ui.box()
         box.label(text=f"{s['duration']:.2f} s   /   {s['distance']:.0f} m   /   {s['fps']:.2f} fps")
+        if s.get('substeps',1)>1:
+            box.label(text=f"{s['substeps']} samples/frame  ·  {s['key_hz']:.2f} Hz")
         box.label(text=f"Frames {take['hilo_start']:.2f} – {take['hilo_end']:.2f}")
         box.label(text=f"Peak {s['max_speed_kmh']:.1f} km/h   ·   {s['max_utilization']:.0%} grip")
         gap = min(s['min_clearance'], s['checks']['sampled_gap_m'],

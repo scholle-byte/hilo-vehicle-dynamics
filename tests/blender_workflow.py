@@ -128,7 +128,12 @@ def verify_hit(scene,take,target,expected):
     # Preserve the physical end keys, with every interior render frame on-grid.
     frame_grid = take['hilo_start'] + take['hilo_fps'] * np.array([float(r['t']) for r in rows])
     close(frame_grid[[0,-1]],[take['hilo_start'],take['hilo_end']])
-    close(frame_grid[1:-1],np.arange(math.floor(frame_grid[0])+1,math.ceil(frame_grid[-1])))
+    steps = report['substeps']
+    assert steps==4 and report['key_hz']==steps*report['fps']
+    grid = frame_grid*steps
+    close(frame_grid[1:-1],np.arange(math.floor(grid[0])+1,math.ceil(grid[-1]))/steps)
+    whole = frame_grid[1:-1][np.abs(frame_grid[1:-1]-np.round(frame_grid[1:-1]))<1.e-6]
+    close(whole,np.arange(math.floor(frame_grid[0])+1,math.ceil(frame_grid[-1])))
     for channel in channels.values():
         stored = np.frombuffer(channel,dtype='f').reshape(-1,2)
         close(stored[:,0],frame_grid)

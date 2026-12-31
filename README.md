@@ -1,12 +1,12 @@
 # HILO Vehicle Dynamics
 
-Generate an editable vehicle shot in Blender. Choose a road, a car and a line, then bake motion, wheel articulation and telemetry into a new take. **0.2.3 is a CGI prototype** for continuous paved surfaces. The profiles are generic and the vehicle is constrained to its planned path.
+Generate an editable vehicle shot in Blender. Choose a road, a car and a line, then bake motion, wheel articulation and telemetry into a new take. **0.2.4 is a CGI prototype** for continuous paved surfaces. The profiles are generic and the vehicle is constrained to its planned path.
 
 [Deutscher Schnellstart mit eigenem Fahrzeug und Kameramarke](docs/SCHNELLSTART.md)
 
 ## First drive
 
-1. Build the installer with `python build_addon.py` from the repository root. This step only needs Python. Use the resulting **HILO-Vehicle-Dynamics-0.2.3.zip** directly if you already have it. The entire GitHub source archive has a different structure.
+1. Build the installer with `python build_addon.py` from the repository root. This step only needs Python. Use the resulting **HILO-Vehicle-Dynamics-0.2.4.zip** directly if you already have it. The entire GitHub source archive has a different structure.
 2. In Blender, open Preferences → Add-ons → Install from Disk, select the ZIP and enable **HILO Vehicle Dynamics**. This is a legacy add-on.
 3. In Object Mode, open the 3D Viewport sidebar with **N**, then select **HILO**. Click the **Race** preset and leave **Downhill S** and **Animated proxy** selected. Choose **Bake & frame** and press Space. The original **Generate Drive** action still leaves your timeline and viewport unchanged.
 4. Use **Shot cues** to inspect peak braking, peak lateral load and minimum speed. Change the line to **Center** to bake a reference. Use **Solo take** to isolate one take on the active view layer, including its renders. **Restore all** restores the saved exclusions.
@@ -36,7 +36,13 @@ For a road shot, try **Coastal road → Right → SUV**, a 70 km/h cap and pace 
 
 Apply a preset first. **Tour**, **Chase** and **Race** set pace, grip, profile and speed limits, enable tire response and clear any camera mark. In Race line mode enable **Camera mark**, place the 3D cursor on the road and click **Use 3D cursor**. Alternatively enter centerline progress and lateral offset in metres, positive to driver left. The reference is the road point midway between axles. Use zero tolerance to require the requested offset. With a tolerance the solver can try two offsets closer to center if necessary.
 
-Enable **Hit at frame** and set a timeline frame. The planner recomputes the permitted line and braking points, then shifts the start of the take. Interior samples line up with render frames and the physical endpoints keep their fractional keys. Negative preroll is retained even when the playback range starts at frame zero. Scene time stretching is compensated at bake time. Bake again after changing FPS or time mapping.
+Enable **Hit at frame** and set a timeline frame. The planner recomputes the permitted line and braking points, then shifts the start of the take. Render frames stay on the sample grid and the physical endpoints keep their fractional keys. Negative preroll is retained even when the playback range starts at frame zero. Scene time stretching is compensated at bake time. Bake again after changing FPS or time mapping.
+
+### Motion between frames
+
+**Subframe keys** is on by default in Blender. At 24 fps it bakes 96 physical poses per second, including the quarter-frame times used by a centered 180° shutter. The rate is four samples per frame up to 30 fps, two through 60 fps and one above that. The scene FPS, shutter and motion blur settings stay untouched. The sampler uses the planned trajectory and the same 120 Hz response model. To keep the animation and CSV smaller, turn this option off before baking. Long shots may reach the 100,000 interval limit earlier.
+
+The CSV includes subframes. Use `hilo_start + t * fps` for timeline positions. The report separates timeline `fps`, `substeps` per frame and nominal `key_hz`. The Python API keeps one sample per frame unless called with `run(road, settings, fps=24, substeps=4)`. Exact mark and endpoint keys may be off-grid.
 
 ## Check the tires from a low camera
 
@@ -60,15 +66,18 @@ For standalone use, install NumPy in Python 3.11 or newer. The test scripts use 
 python -m unittest discover -s tests -v
 python tests/stress.py
 python tests/stress.py --tires --count 1000
+python tests/stress.py --subframes --count 100
+python tests/stress.py --subframes --tires --count 100
 python examples/review.py
 python build_addon.py
-blender -b --factory-startup --python-exit-code 1 -P tests/blender_smoke.py -- HILO-Vehicle-Dynamics-0.2.3.zip
+blender -b --factory-startup --python-exit-code 1 -P tests/blender_smoke.py -- HILO-Vehicle-Dynamics-0.2.4.zip
+blender -b --factory-startup --python-exit-code 1 -P tests/blender_subframes.py -- HILO-Vehicle-Dynamics-0.2.4.zip
 blender -b --factory-startup --python-exit-code 1 -P tests/blender_contact.py
-blender -b --factory-startup --python-exit-code 1 -P tests/blender_rig.py -- HILO-Vehicle-Dynamics-0.2.3.zip
-blender -b --factory-startup --python-exit-code 1 -P tests/blender_find_car.py -- HILO-Vehicle-Dynamics-0.2.3.zip
-blender -b --factory-startup --python-exit-code 1 -P tests/blender_axles.py -- HILO-Vehicle-Dynamics-0.2.3.zip
-blender -b --factory-startup --python-exit-code 1 -P tests/blender_workflow.py -- HILO-Vehicle-Dynamics-0.2.3.zip
-blender -b --factory-startup --python-exit-code 1 -P tests/blender_inspection.py -- HILO-Vehicle-Dynamics-0.2.3.zip
+blender -b --factory-startup --python-exit-code 1 -P tests/blender_rig.py -- HILO-Vehicle-Dynamics-0.2.4.zip
+blender -b --factory-startup --python-exit-code 1 -P tests/blender_find_car.py -- HILO-Vehicle-Dynamics-0.2.4.zip
+blender -b --factory-startup --python-exit-code 1 -P tests/blender_axles.py -- HILO-Vehicle-Dynamics-0.2.4.zip
+blender -b --factory-startup --python-exit-code 1 -P tests/blender_workflow.py -- HILO-Vehicle-Dynamics-0.2.4.zip
+blender -b --factory-startup --python-exit-code 1 -P tests/blender_inspection.py -- HILO-Vehicle-Dynamics-0.2.4.zip
 blender -b --factory-startup --python-exit-code 1 -P examples/auto_rig.py -- auto.blend
 blender -b --factory-startup --python-exit-code 1 -P examples/demo.py -- drive.blend
 ```

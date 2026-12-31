@@ -18,7 +18,7 @@ from mathutils import Vector
 from mathutils.bvhtree import BVHTree
 
 
-def measure(scene, take):
+def measure(scene, take, frames=None):
     roles = {obj['hilo_role']: obj for obj in take.objects if 'hilo_role' in obj}
     surface = roles['surface']
     mesh = surface.data
@@ -48,7 +48,8 @@ def measure(scene, take):
     samples = []
     end = take['hilo_end']
     start = take['hilo_start']
-    frames = sorted({start, *range(math.ceil(start), math.ceil(end)), end})
+    if frames is None:
+        frames = sorted({start, *range(math.ceil(start), math.ceil(end)), end})
     for f in frames:
         scene.frame_set(math.floor(f),subframe=f%1.)
         row = []

@@ -1,5 +1,13 @@
 # Prototype checks and priorities
 
+## 0.2.4 · Subframe motion · 2026-12-31
+
+The Blender bake now samples the trajectory four times per frame up to 30 fps and twice through 60 fps. Disable **Subframe keys** for one regular key per frame as in `af57f26`. The duration, timeline FPS, road, camera mark and 120 Hz tire audit stay independent of key density. The CSV includes all baked samples. Larger takes use more memory and reach the key budget earlier.
+
+- `tests/blender_subframes.py`, Blender 4.3.2 Linux, Downhill S, GT Race preset, tire response on, 24 fps. Measured Blender transforms at 2,243 instants against the same solver sampled at 192 Hz. Switching from 24 to 96 keys/s reduced peak 3D position error from 3.693 to 0.236 mm, wheel rotation error from 0.4313° to 0.0270° and steering error from 0.0351° to 0.0030°. This measures interpolation fidelity, not real vehicle calibration or rendered blur.
+- At one eighth of a frame past each whole frame, 1,124 tire samples per bake, peak absolute mesh gap increased from 1.650 to 1.940 mm. Minimum low-body clearance stayed above 34 mm. Denser keys alone do not repair tread or surface geometry. The separate default proxy check at whole frames and endpoints remained below 1.517 mm across 1,072 samples.
+- 51 Python tests, 100 mixed and 100 marked tire stress runs with `--subframes`, isolated ZIP installation and all eight Blender scripts passed. Locked marks, scene time scaling, save/reload and CSV alignment passed. Extreme time stretching that would collapse regular keys is rejected before creating a take. The panel contact check still uses timeline frames.
+
 ## 0.2.3 · Find car from selection · 2026-12-31
 
 One action locates the nearest assembly with four named corners, estimates its forward axis from evaluated bounds, then checks the actual tire geometry and body before changing the setup. The original Pin car action remains available. No solver changes.

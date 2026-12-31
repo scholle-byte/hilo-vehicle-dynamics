@@ -68,6 +68,32 @@ class ShotTests(unittest.TestCase):
         self.assertTrue(np.all(s['load_rear']>0.))
         self.assertFalse(np.any(s['tire_limited']))
 
+    def test_subframe_keys_preserve_scene_times_and_locked_mark(self):
+        road = demo()
+        cfg = Settings(mode='RACE',tires=True,mark_at=.41,mark_offset=.1,
+                       mark_tolerance=0.,align_mark=True,pace=.88)
+        fps = 24000./1001.
+        p,base,original = run(road,cfg,fps)
+        for steps in (2,4):
+            q,dense,report = run(road,cfg,fps,substeps=steps)
+            self.assertEqual(report['fps'],fps)
+            self.assertEqual(report['key_hz'],fps*steps)
+            self.assertNotEqual(report['run_id'],original['run_id'])
+            self.assertEqual(report['mark'],original['mark'])
+            self.assertEqual(report['tire_checks'],original['tire_checks'])
+            np.testing.assert_array_equal(q.speed,p.speed)
+            np.testing.assert_array_equal(q.xyz,p.xyz)
+            idx = np.searchsorted(dense['t'],base['t'])
+            for name in base:
+                np.testing.assert_allclose(dense[name][idx],base[name],atol=1.e-10,err_msg=name)
+            self.assertLessEqual(np.diff(dense['t']).max(),1./(steps*fps)+1.e-9)
+
+    def test_subframe_limits(self):
+        road = demo()
+        for steps in (0,-1,3,True,1.5,4):
+            with self.assertRaisesRegex(ValueError,'samples per frame'):
+                run(road,fps=90.,substeps=steps)
+
     def test_midpoint_catches_low_fps_edge_cut(self):
         theta = np.linspace(0.,2*np.pi,320,endpoint=False)
         xyz = np.column_stack((30*np.cos(theta),30*np.sin(theta),theta*0))

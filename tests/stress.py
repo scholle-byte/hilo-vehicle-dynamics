@@ -20,7 +20,7 @@ from hilo_vehicle_dynamics.model import PROFILES, Settings
 from hilo_vehicle_dynamics.road import frame, make_road
 
 
-def check(index, *, tires=False):
+def check(index, *, tires=False, subframes=False):
     rng = np.random.default_rng(4130+index)
     s = np.arange(rng.integers(65,400))
     if index%5:
@@ -43,7 +43,11 @@ def check(index, *, tires=False):
     if tires:
         cfg = replace(cfg, mode='RACE', tires=True, mark_at=rng.uniform(.0,1.),
                       mark_offset=rng.uniform(-1.3,1.3), mark_tolerance=0.)
-    p,s,summary = run(r,cfg,[24.,25.,30.,60.,23.976][index%5])
+    fps = [24.,25.,30.,60.,23.976][index%5]
+    steps = (4 if fps<=30. else 2) if subframes else 1
+    p,s,summary = run(r,cfg,fps,substeps=steps)
+    assert summary['fps']==fps and summary['key_hz']==steps*fps, index
+    assert np.diff(s['t']).max() <= 1./(steps*fps)+1.1e-6, index
     if tires:
         final = summary['tire_checks'][-1]
         assert final['peak_demand'] <= 1.00001 and not final['limited'], index
@@ -78,9 +82,9 @@ def check(index, *, tires=False):
     return cfg.mode, tuple(summary['warnings'])
 
 
-def _case(index, *, tires):
+def _case(index, *, tires, subframes):
     try:
-        return index, check(index, tires=tires), None
+        return index, check(index, tires=tires, subframes=subframes), None
     except Exception as exc:
         return index, None, f"{type(exc).__name__}: {exc}"
 
@@ -91,6 +95,8 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--tires', action='store_true',
                         help='Use tire feedback and a random exact camera mark in RACE mode.')
+    parser.add_argument('--subframes', action='store_true',
+                        help='Use the denser Blender key grid at film and video rates.')
     parser.add_argument('--start', type=int, default=0, help='First test index, starting at zero.')
     parser.add_argument('--count', type=int, help='Number of runs, default 1000 or 160 with --tires.')
     parser.add_argument('--workers', type=int, default=3)
@@ -102,7 +108,7 @@ if __name__ == '__main__':
     failures = 0
     with ProcessPoolExecutor(max_workers=args.workers) as pool:
         indices = range(args.start, args.start + count)
-        for index, result, error in pool.map(partial(_case, tires=args.tires), indices):
+        for index, result, error in pool.map(partial(_case, tires=args.tires, subframes=args.subframes), indices):
             if error is not None:
                 failures += 1
                 print(f'FAILED index {index}, seed {4130 + index}: {error}', flush=True)

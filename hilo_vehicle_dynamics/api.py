@@ -13,7 +13,7 @@ from .planner import plan
 from .dynamics import sample
 from .audit import check_motion
 
-VERSION = '0.2.3'
+VERSION = '0.2.4'
 
 
 def _check(road, settings, fps):
@@ -37,11 +37,11 @@ def _check(road, settings, fps):
         raise ValueError('Road widths must be positive.')
 
 
-def _identity(road, vehicle, settings, fps):
+def _identity(road, vehicle, settings, fps, substeps):
     h = hashlib.sha256()
     for a in (road.xyz, road.left, road.right, road.bank):
         h.update(np.asarray(a, dtype='<f8').tobytes())
-    h.update(json.dumps([VERSION,bool(road.closed),asdict(vehicle),asdict(settings),float(fps)],
+    h.update(json.dumps([VERSION,bool(road.closed),asdict(vehicle),asdict(settings),float(fps),substeps],
                         sort_keys=True).encode())
     return h.hexdigest()[:16]
 
@@ -72,7 +72,9 @@ def _trajectory(road, v, config, fps):
         raise ValueError('Line exceeds the requested clearance or tyre force budget.')
     a = np.diff(p.xyz, axis=0, append=p.xyz[:1] if road.closed else p.xyz[-1:])
     duration = np.sum(2*np.linalg.norm(a, axis=1)/np.maximum(p.speed+np.roll(p.speed,-1),1e-9))
-    if duration*fps > 100000 or duration > 1800:
+    if duration*fps > 100000:
+        raise ValueError('Too many keys. Split the shot or disable Subframe keys.')
+    if duration > 1800:
         raise ValueError('Take is too long. Split into shots or reduce frame rate.')
     mark = None
     if config.mark_at is not None:
@@ -151,9 +153,16 @@ def _evaluate(road, v, settings, fps):
     raise ValueError('No feasible tire response. Check road smoothness, lower speed or move the mark.')
 
 
-def run(road, settings=Settings(), fps=30., *, vehicle=None):
-    """Return a spatial plan, time series and a JSON-compatible diagnostic report."""
+def run(road, settings=Settings(), fps=30., *, vehicle=None, substeps=1):
+    """Return a plan, physical key samples and a JSON-compatible report.
+
+    fps is the scene rate. substeps only refines the linear bake grid.
+    The fixed integration rate and tire feasibility checks do not change.
+    """
     _check(road, settings, fps)
+    if type(substeps) is not int or substeps not in (1,2,4) or fps*substeps>240.:
+        raise ValueError('Use 1, 2 or 4 samples per frame, up to 240 Hz.')
+    key_hz = fps*substeps
     v = vehicle if vehicle is not None else PROFILES[settings.profile]
     if v.axles is not None:
         axes = np.asarray(v.axles,dtype=float)
@@ -162,7 +171,7 @@ def run(road, settings=Settings(), fps=30., *, vehicle=None):
         if np.any(axes[:,0]+axes[:,2] > v.width+.001):
             raise ValueError('Wheel extents exceed the vehicle width.')
     v = replace(v, mu=v.mu*settings.grip)
-    p,s,mark,attempts = _evaluate(road, v, settings, fps)
+    p,s,mark,attempts = _evaluate(road, v, settings, key_hz)
     warnings = []
     checks = check_motion(road,v,settings,p,s)
     steer_rate = _steer_rate(s)
@@ -182,7 +191,8 @@ def run(road, settings=Settings(), fps=30., *, vehicle=None):
         mark['xyz'] = s['xyz'][i].tolist()
         cues.insert(0,dict(cue='camera mark',time=mark['time'],distance=float(s['distance'][i]),
                            speed_kmh=float(s['speed'][i]*3.6),value=mark['offset']))
-    summary = dict(version=VERSION, checks=checks, run_id=_identity(road,v,settings,fps),
+    summary = dict(version=VERSION, checks=checks, run_id=_identity(road,v,settings,fps,substeps),
+                   substeps=substeps, key_hz=float(key_hz),
                    fidelity='Physics-informed CGI / generic parameters', settings=asdict(settings),
                    vehicle=asdict(v), selected=p.label, candidates={k:float(x) for k,x in p.candidates.items()},
                    fps=float(fps), closed=bool(road.closed), distance=float(s['distance'][-1]),

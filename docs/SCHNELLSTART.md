@@ -1,15 +1,17 @@
 # In Blender zur ersten Fahrt
 
-**HILO Vehicle Dynamics 0.2.3** erzeugt pro Fahrt eine neue Collection mit editierbaren Keyframes. Für die Wiedergabe einer gespeicherten Fahrt braucht man das Add-on nicht.
+**HILO Vehicle Dynamics 0.2.4** erzeugt pro Fahrt eine neue Collection mit editierbaren Keyframes. Für die Wiedergabe einer gespeicherten Fahrt braucht man das Add-on nicht.
 
 ## Direkt losfahren
 
-1. In Blender unter **Preferences → Add-ons → Install from Disk** die Datei **HILO-Vehicle-Dynamics-0.2.3.zip** wählen und HILO aktivieren. Wer aus dem Repository installiert, erstellt die passende ZIP vorher mit `python build_addon.py`. Die ZIP unter GitHubs „Code“ enthält den gesamten Quellbaum und eignet sich dafür nicht.
+1. In Blender unter **Preferences → Add-ons → Install from Disk** die Datei **HILO-Vehicle-Dynamics-0.2.4.zip** wählen und HILO aktivieren. Wer aus dem Repository installiert, erstellt die passende ZIP vorher mit `python build_addon.py`. Die ZIP unter GitHubs „Code“ enthält den gesamten Quellbaum und eignet sich dafür nicht.
 2. Im 3D-Fenster in den **Object Mode** wechseln. Mit **N** die Seitenleiste öffnen und **HILO** wählen.
 3. **Race** anklicken. **Downhill S** und **Animated proxy** lassen. Mit **Bake & frame** die Fahrt berechnen. Die Zeitleiste und der Ausschnitt werden angepasst. In einer aktiven Kameraansicht bleibt die Kamera erhalten. **Space** spielt die Fahrt.
 4. Über **Shot cues** direkt zum Bremsen, zum langsamsten Punkt oder zur höchsten Querbelastung springen. Für einen zweiten Take z. B. **Grip** auf **0.65** setzen und erneut backen. Unter **Take → Solo take** lässt sich eine Fahrt in der aktiven Ansichtsebene isolieren, auch für den Render. **Restore all** stellt die vorherige Sichtbarkeit der HILO-Collections wieder her.
 
 **Generate Drive** erzeugt nur den Take und lässt den Zeitbereich und die Ansicht unverändert. **Bake & frame** ist die Abkürzung fürs Ausprobieren. Beim Wechsel der Bildrate oder der Zeitdehnung erneut backen.
+
+**Subframe keys** ist für flüssige Bewegung zwischen den Bildern voreingestellt. Bei 24 fps werden 96 Fahrzeugposen pro Sekunde gebacken. Bis 30 fps sind es vier Abtastungen pro Bild, bis 60 fps zwei, darüber eine. Bildrate und Render-Einstellungen bleiben erhalten. Für weniger Keyframes und eine kleinere CSV die Option vor dem Backen ausschalten. Der Kontaktcheck **Every frame** prüft weiterhin ganze Bilder und die Fahrtenden.
 
 ## Mit eigener Straße und eigenem Auto
 
