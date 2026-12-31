@@ -194,6 +194,32 @@ def main():
     else:
         raise AssertionError('Invalid strip unexpectedly accepted')
     assert opt.last_take==copied
+    # A take can start and end mid-bend. Read the actual keyed wheel
+    # angle, including the fractional last instant, on a sparse open arc.
+    arc = bpy.data.curves.new('Open arc','CURVE')
+    arc.dimensions = '3D'
+    spline = arc.splines.new('POLY')
+    spline.points.add(16)
+    for pt,a in zip(spline.points,np.linspace(0.,2.,17)):
+        pt.co = (40*math.sin(a),40*(1.-math.cos(a)),0.,1.)
+    make_active(arc)
+    scene.render.fps, scene.render.fps_base = 24,1.
+    opt.profile, opt.mode, opt.output = 'GT','CENTER','PROXY'
+    opt.limit_start, opt.limit_end = False,False
+    opt.tires, opt.draw_road = True,True
+    opt.speed_kmh, opt.grip, opt.bank = 60.,1.,0.
+    take = check_take(scene)
+    hub = next(obj for obj in take.objects if obj['hilo_role']=='hub_FL')
+    angles = []
+    for f in (take['hilo_start'],take['hilo_end']):
+        scene.frame_set(math.floor(f),subframe=f%1.)
+        angles.append(math.degrees(hub.rotation_euler.z))
+    print('Open arc FL degrees',angles)
+    assert all(3.8<angle<4.1 for angle in angles)
+    assert bpy.ops.hilo.contact(full=True)=={'FINISHED'}
+    contact = json.loads(take['hilo_contact'])
+    assert contact['missing']==0 and abs(contact['worst']['mm'])<5
+    print('PASS open arc contact',contact)
     hilo.unregister()
     assert not hasattr(bpy.types.Scene,'hilo')
     hilo.register()

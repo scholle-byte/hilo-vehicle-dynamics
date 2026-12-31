@@ -29,12 +29,26 @@ def _smooth(a, sigma, closed):
     k = int(np.ceil(3 * sigma))
     weights = np.exp(-.5 * (np.arange(-k, k+1) / sigma)**2)
     weights /= weights.sum()
-    # Reflect the derivative, preserving both endpoints of open roads.
+    # An odd reflection alone flips the bend outside an open shot.
     if closed:
         pad = np.pad(a, ((k, k), (0, 0)), mode='wrap')
     else:
         pad = np.pad(a, ((k, k), (0, 0)), mode='reflect', reflect_type='odd')
-    return np.stack([np.convolve(row, weights, mode='valid') for row in pad.T], axis=1)
+        # Continue endpoint curvature through the ghost samples. For
+        # quadratic data, a[j]+a[-j]-2*a[0] = j² times the second difference.
+        q = np.arange(1, k+1)[:, None]**2
+        pad[:k] += q[::-1] * (a[2]-2*a[1]+a[0])
+        pad[-k:] += q * (a[-3]-2*a[-2]+a[-1])
+    out = np.stack([np.convolve(row, weights, mode='valid') for row in pad.T], axis=1)
+    if not closed:
+        # Keep the shot endpoints pinned. Confine the small filter bias
+        # correction to the ends, with zero slope and curvature at the join.
+        n = min(len(a), 8*k+1)
+        u = np.linspace(1., 0., n)[:, None]
+        fade = u if n == len(a) else u**3 * (10. - 15.*u + 6.*u**2)
+        out[:n] += fade * (a[0]-out[0])
+        out[-n:] += fade[::-1] * (a[-1]-out[-1])
+    return out
 
 
 def _arc(x):
@@ -70,6 +84,17 @@ def make_road(points, width=12., bank=0., closed=False):
         raise ValueError('Road has a sharp reversal. Supply smoothly spaced bend samples.')
     # Nonuniform central differences for irregularly sampled source curves.
     m = np.gradient(p,d,axis=0)
+    if not closed and len(p)>2:
+        # One-sided quadratic tangents on the nonuniform chord grid.
+        # A secant here can reverse the bend in the last Hermite segment.
+        # For a quadratic span the maximum deviation from its chord is
+        # h*|m_secant - m_inner|/4. Avoid inventing a sweeping bend from
+        # a long straight followed by a short, angled control segment.
+        bow = np.diff(d)[[0,-1]] * np.linalg.norm(slope[[0,-1]]-m[[1,-2]], axis=1) / 4.
+        if np.any(bow > .25*np.minimum(w[[0,-1]], w[[1,-2]])):
+            raise ValueError('Ambiguous road end. Add points near the first or last bend.')
+        m[0] = 2*slope[0]-m[1]
+        m[-1] = 2*slope[-1]-m[-2]
     if closed:
         first,last = d[1],d[-1]-d[-2]
         m[0]=m[-1]=(slope[-1]*first+slope[0]*last)/(first+last)

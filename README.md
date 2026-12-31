@@ -1,12 +1,12 @@
 # HILO Vehicle Dynamics
 
-Generate an editable vehicle shot in Blender. Choose a road, a car and a line, then bake motion, wheel articulation and telemetry into a new take. **0.2.1 is a CGI prototype** for continuous paved surfaces. The profiles are generic and the vehicle is constrained to its planned path.
+Generate an editable vehicle shot in Blender. Choose a road, a car and a line, then bake motion, wheel articulation and telemetry into a new take. **0.2.2 is a CGI prototype** for continuous paved surfaces. The profiles are generic and the vehicle is constrained to its planned path.
 
 [Deutscher Schnellstart mit eigenem Fahrzeug und Kameramarke](docs/SCHNELLSTART.md)
 
 ## First drive
 
-1. Build the installer with `python build_addon.py` from the repository root. This step only needs Python. Use the resulting **HILO-Vehicle-Dynamics-0.2.1.zip** directly if you already have it. The entire GitHub source archive has a different structure.
+1. Build the installer with `python build_addon.py` from the repository root. This step only needs Python. Use the resulting **HILO-Vehicle-Dynamics-0.2.2.zip** directly if you already have it. The entire GitHub source archive has a different structure.
 2. In Blender, open Preferences → Add-ons → Install from Disk, select the ZIP and enable **HILO Vehicle Dynamics**. This is a legacy add-on.
 3. In Object Mode, open the 3D Viewport sidebar with **N**, then select **HILO**. Click the **Race** preset and leave **Downhill S** and **Animated proxy** selected. Choose **Bake & frame** and press Space. The original **Generate Drive** action still leaves your timeline and viewport unchanged.
 4. Use **Shot cues** to inspect peak braking, peak lateral load and minimum speed. Change the line to **Center** to bake a reference. Use **Solo take** to isolate one take on the active view layer, including its renders. **Restore all** restores the saved exclusions.
@@ -60,12 +60,12 @@ python tests/stress.py
 python tests/stress.py --tires --count 1000
 python examples/review.py
 python build_addon.py
-blender -b --factory-startup --python-exit-code 1 -P tests/blender_smoke.py -- HILO-Vehicle-Dynamics-0.2.1.zip
+blender -b --factory-startup --python-exit-code 1 -P tests/blender_smoke.py -- HILO-Vehicle-Dynamics-0.2.2.zip
 blender -b --factory-startup --python-exit-code 1 -P tests/blender_contact.py
-blender -b --factory-startup --python-exit-code 1 -P tests/blender_rig.py -- HILO-Vehicle-Dynamics-0.2.1.zip
-blender -b --factory-startup --python-exit-code 1 -P tests/blender_axles.py -- HILO-Vehicle-Dynamics-0.2.1.zip
-blender -b --factory-startup --python-exit-code 1 -P tests/blender_workflow.py -- HILO-Vehicle-Dynamics-0.2.1.zip
-blender -b --factory-startup --python-exit-code 1 -P tests/blender_inspection.py -- HILO-Vehicle-Dynamics-0.2.1.zip
+blender -b --factory-startup --python-exit-code 1 -P tests/blender_rig.py -- HILO-Vehicle-Dynamics-0.2.2.zip
+blender -b --factory-startup --python-exit-code 1 -P tests/blender_axles.py -- HILO-Vehicle-Dynamics-0.2.2.zip
+blender -b --factory-startup --python-exit-code 1 -P tests/blender_workflow.py -- HILO-Vehicle-Dynamics-0.2.2.zip
+blender -b --factory-startup --python-exit-code 1 -P tests/blender_inspection.py -- HILO-Vehicle-Dynamics-0.2.2.zip
 blender -b --factory-startup --python-exit-code 1 -P examples/auto_rig.py -- auto.blend
 blender -b --factory-startup --python-exit-code 1 -P examples/demo.py -- drive.blend
 ```

@@ -1,5 +1,14 @@
 # Prototype checks and priorities
 
+## 0.2.2 · Steering at open road ends · 2026-12-31
+
+On `b42ee4d` a constant left arc could produce right steering at both ends. Endpoint secants distorted the first and last Hermite spans. Odd reflection in the road filter also inverted the bend. Open roads now use one-sided quadratic tangents and continue the second difference into the filter padding. A tapered correction keeps the authored endpoints fixed. Closed circuits retain their periodic rules.
+
+- Blender 4.3.2 Linux, both ZIPs, 17-point open poly curve, 40 m radius, 2 radians, GT Center with tire response, 60 km/h, 24 fps. Keyed front-left steer at start/end changed from −0.455° / −1.057° to +3.917° / +3.906°. Peak sampled steering rate over the shot fell from 40.38°/s to 0.44°/s. These are fixture results, not steering limits.
+- On that arc, 468 sampled tread contacts, zero misses and maximum absolute gap below 0.723 mm. Independent downhill proxy test measured 1,072 contacts, maximum absolute gap below 1.517 mm and at least 29.88 mm low-body clearance.
+- Clean ZIP install, bake and removal, all six Blender scripts and 49 Python tests passed. Regressions cover both bend directions, three point densities, uneven spacing and ambiguous ends. 200 mixed and 200 marked tire runs (indices 0–199 each) passed without warnings.
+- If the inferred terminal quadratic bows more than a quarter of the narrower local road width from its chord, the importer now asks for more points. This is a geometry safeguard. Re-bake older shots to update steering and recheck timing because the path length and speed plan can change.
+
 ## 0.2.1 · Nested wheel assemblies · 2026-12-31
 
 On baseline `98f45f4`, four Knuckle parents made a successful bake with no spinning tires. The measured tire now always rotates. For attachments the closest recognized part label takes precedence. A steering knuckle no longer triggers the steering wheel exclusion.

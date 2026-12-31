@@ -29,6 +29,31 @@ def motion(road, speed, curvature=0.):
 
 
 class TestTires(unittest.TestCase):
+    def test_open_arc_steers_through_both_ends(self):
+        for count in (9,17,81):
+            angles = np.linspace(0.,2.,count)
+            if count==81:
+                angles[1],angles[-2] = .002,1.999
+            points = np.column_stack((40*np.sin(angles),40*(1-np.cos(angles)),angles*0))
+            for sign in (1,-1):
+                with self.subTest(count=count, direction=sign):
+                    src = points[::sign]
+                    r = make_road(src)
+                    assert_allclose(r.xyz[[0,-1]],src[[0,-1]],atol=1.e-10)
+                    p,s,report = run(r,Settings(mode='CENTER',tires=True,speed_kmh=60.),24.)
+                    assert_allclose(p.curvature,sign/40.,rtol=.06)
+                    steer = np.degrees(sign*s['steer'][:,:2])
+                    self.assertGreater(steer.min(),3.4)
+                    self.assertLess(steer.max(),4.3)
+                    self.assertLess(report['max_steer_rate_deg_s'],2.)
+                    assert_allclose(s['speed'],60./3.6,atol=1.e-8)
+
+    def test_sparse_endpoint_requires_more_geometry(self):
+        points = [[0,0,0],[100,0,0],[110,1.8,0]]
+        for order in (1,-1):
+            with self.assertRaisesRegex(ValueError,'Ambiguous road end'):
+                make_road(points[::order],width=8.)
+
     def test_constant_speed_straight_and_rest(self):
         r = make_road([[0, 0, 0], [100, 0, 0]])
         p = motion(r, 20.)
